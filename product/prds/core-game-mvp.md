@@ -2,8 +2,10 @@
 
 ## Changed in this draft
 
-- Added: FR-webhook-retry and AC-webhook-retry (Functional requirements, Acceptance criteria).
-- Changed: FR-results names a Host-set interval with a 60-second default and keeps departed Players until a delivery succeeds (Functional requirements); the unreachable-webhook path describes the retry behavior (Primary journey); AC-results-sent uses the default interval (Acceptance criteria); Q-results-interval and Q-webhook-retry are resolved (Risks and open questions).
+since approved v3
+
+- Added: none.
+- Changed: Constraints and dependencies now cite `CURRENT_PRODUCT_STATE.md` instead of the removed `docs/PLAN.md` §3 and §4; the faithfulness risk names only the README (Risks and open questions). No product behavior changed.
 - Removed: none.
 
 ## Terms
@@ -107,9 +109,9 @@ Alternate and failure paths:
 
 ## Constraints and dependencies
 
-- GPL-2.0-or-later for all code and assets derived from XPilot. Upstream credits are kept (PLAN §4).
+- GPL-2.0-or-later for all code and assets derived from XPilot. Upstream credits are kept (see Licensing in [`../CURRENT_PRODUCT_STATE.md`](../CURRENT_PRODUCT_STATE.md)).
 - Original assets come from XPilot / XPilot Infinity 5.4.0 unchanged.
-- No product branding or paid-feature logic in this repository (PLAN §3 boundary rules).
+- No product branding or paid-feature logic in this repository (see Boundary with any hosted product in [`../CURRENT_PRODUCT_STATE.md`](../CURRENT_PRODUCT_STATE.md)).
 - The project name is pending and blocks release artifact naming (Q-name).
 
 ## Risks and open questions
@@ -121,7 +123,7 @@ Alternate and failure paths:
 - **Q-results-interval:** Resolved (D-3.1). Host-set, default 60 seconds, plus on shutdown.
 - **Q-webhook-retry:** Resolved (D-3.2). 3 retries with backoff, then dropped and logged.
 - **Q-name:** What is the project name? It blocks release artifact names, not product behavior.
-- **Risk:** README and PLAN promise faithful classic physics, but this PRD neither requires nor verifies it (D-1.3, D-2.1). Physics may drift from classic XPilot, and the README claim may need softening.
+- **Risk:** The README promises faithful classic physics, but this PRD neither requires nor verifies it (D-1.3, D-2.1). Physics may drift from classic XPilot, and the README claim may need softening.
 
 ## Acceptance criteria
 
