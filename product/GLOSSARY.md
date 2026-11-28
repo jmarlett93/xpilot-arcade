@@ -12,6 +12,7 @@ Prefer one canonical term for each concept.
 | Robot | A computer-controlled Ship run by the Game Server, based on classic XPilot robots. | bot, AI (in product text) |
 | Match | One timed or ongoing round of play on a Game Server, with a scoreboard. | game, round, session |
 | Dogfight | Free-for-all mode in which every Ship fights every other Ship. | FFA, deathmatch |
+| Map | The playfield a Match runs on. In the MVP, always a Classic Map. | level, arena |
 | Classic Map | A map file from the original XPilot or XPilot Infinity distribution, loaded unchanged. | level, arena |
 | Item | A pickup that appears on the Map and changes a Ship's equipment or fuel. | power-up |
 | Join Token | A short-lived signed credential a Host's platform issues so a Player may join. | ticket, JWT (in product text) |
