@@ -1,6 +1,6 @@
 # XPilot Arcade — Launch Plan
 
-Status: draft v0 (2026-11-28)
+Status: draft v1 (2026-11-28). v1 adds the OSS/hosted split, Fargate architecture, and licensing decisions.
 
 ## 0. Current state of XPilot (research summary)
 
@@ -54,26 +54,49 @@ Port order: map parser (`.xp`/`.xp2`) → ship kinematics and gravity → wall c
 
 Implication for the arcade version: robots are a first-class feature. Port `robotdef.c` as the baseline bot (difficulty from its existing `para:` attack/defense values). Keep the bot interface pluggable so an XPilot-AI-style controller API can come later.
 
-## 3. Web version as an optional game in Symphony
+## 3. Web version and hosted product
 
-Symphony apps (BreakTimerr) already has the right shape: an Angular 21 shell, a Hapi API for identity, events, admission, and payments, and a **separate Hapi realtime service running an authoritative fixed-step simulation** over WebSocket, plus Redis presence/leases and Postgres. XPilot Arcade slots in as a second game next to tennis.
+Two layers with a hard boundary:
+
+1. **The open-source game** (this repo, GPL-2.0-or-later, to be renamed): engine, game server, browser client, maps, robots, in-game spectator mode, per-match scoreboard. It's complete and playable on its own (`npx <new-name>`), not a crippled demo.
+2. **The hosted product** (private, ours): party orchestration on Fargate, Redis leases and presence, hosted friend and company rooms, team leaderboards across sessions and seasons, spectator *events* (scheduling, invites, broadcast pages), billing, and later the Symphony team break-time integration.
 
 ```
-symphony web (Angular, MIT) ──lazy route /games/xpilot──▶ <xpilot-arcade> client bundle (GPL, separate artifact)
-      │                                                          │  WebSocket (binary, inputs ↑ / snapshots ↓)
-symphony api (Hapi) ── signed join token (event, player, room) ──▶ xpilot-arcade realtime (Node, GPL, own deployable)
-      ▲                                                          │
-      └──────────────── results webhook (scores, winners) ◀──────┘
+[OSS repo] ──CI on release tag──▶ game-server image + client bundle (GPL artifacts, published)
+                                          │ consumed as versioned artifacts
+[Private infra]
+  Fargate party task ┌────────────────────────────────────────────────┐
+                     │ orchestrator (ours) ⇄ game-server container (GPL) │  ← separate processes
+                     └────────────────────────────────────────────────┘
+  Redis: room leases, presence     Postgres: teams, leaderboards, seasons, billing
+  Web shell (ours) ── loads ──▶ game client bundle (GPL, served as-is with a source link)
+  Later: Symphony API ── join token ──▶ party task ── results webhook ──▶ Symphony
 ```
 
-- **License boundary.** Symphony is MIT, and the arcade is GPL. Keep them as separate programs talking over network protocols and postMessage: separate repo, separate deployable, client loaded as its own bundle (web component or iframe), no GPL code compiled into the symphony bundle. Symphony only owns the *integration contract* (`join token` + `results` schema), which can live in an MIT `@symphony/game-contract` package. (Engineering guidance, not legal advice.)
-- **Netcode.** Server-authoritative at a fixed tick (Classic defaults to 14 FPS, NG/Infinity to 60. Arcade target: 60 Hz sim, snapshots at 30 Hz). The client sends input bitfields per tick and the server broadcasts delta snapshots. The client predicts its own ship and interpolates everyone else 100 ms behind. XPilot was built for 1990s internet lag, so its physics tolerate this well.
-- **Rooms.** Each symphony event gets a room. Redis leases pin a room to one realtime instance, the same pattern as tennis parties. Robots top up rooms to N ships.
-- **Auth.** Symphony issues a short-lived JWT with `{eventId, playerId, displayName, roomId}`, and the arcade server verifies it with a shared public key. No accounts in the arcade service.
-- **Arcade design.** 3-minute rounds, drop-in/drop-out, keyboard, gamepad, and touch (twin-stick) controls, a curated map rotation (Dodgers, Teamball, Blood's Music), item rain, and a scoreboard posted back to symphony.
-- **Standalone too.** The same server runs on its own (`npx xpilot-arcade`) for OSS users without symphony. Symphony integration is an optional adapter.
+### Boundary rules
+- **The game runs as its own process.** It's a separate container or sidecar in the Fargate task. The orchestrator controls it over an internal admin socket, WebSocket or Redis, and never `import`s GPL packages into private services. Under GPLv2, server-only code carries no publication duty either way, but a process boundary keeps us safe if we ever ship on-prem or self-hosted to a customer (that is distribution).
+- **One source for the OSS repo and the deployed build.** Private infra only deploys artifacts built by OSS CI from a tagged release, so we can always show exactly which source is running, and upstream fixes reach the hosted product for free.
+- **The client bundle is distributed.** Browsers download it, so its corresponding source must be public. Serve only bundles built from tagged OSS releases, and put a "source" link in the game's about screen. The surrounding web shell is ours.
+- **Integration contracts are ours.** The join-token and results schemas (`{roomId, playerId, teamId, displayName, exp}` in, `{roomId, matchId, scores[], teams[]}` out) are written fresh and can be MIT or proprietary. The game server only implements the open protocol side.
+- **Keep the rendered game generic.** No product branding or paid-feature logic inside the GPL tree, only hooks (auth verifier, results webhook URL, spectator token) that any host can configure.
 
-## 4. Phased roadmap
+### Game-side technical notes
+- **Netcode.** Server-authoritative at a fixed tick (Classic defaults to 14 FPS, NG/Infinity to 60. Arcade target: 60 Hz sim, snapshots at 30 Hz). The client sends input bitfields per tick and the server broadcasts delta snapshots. The client predicts its own ship and interpolates everyone else 100 ms behind.
+- **Spectators.** These are read-only snapshot subscribers with a free camera and player follow. Hosts can fan out snapshots (e.g. a relay per event) without loading the sim.
+- **Rooms.** One game-server process per party/room. The orchestrator owns lifecycle (start, health, drain, stop) and the Redis lease. Robots top up rooms to N ships.
+- **Auth.** The host issues a short-lived JWT, and the game server verifies it with a configured public key. There are no accounts in the game.
+- **Arcade design.** 3-minute rounds, drop-in/drop-out, team modes, keyboard, gamepad, and touch (twin-stick) controls, a curated map rotation (Dodgers, Teamball, Blood's Music), and item rain.
+
+## 4. Licensing and monetization
+
+Engineering reading of the GPL, **not legal advice**. Get a short review from an OSS-licensing lawyer before taking payment.
+
+- **Decision: stay on GPL-2.0-or-later, not AGPL.** It matches upstream and leaves server-side modifications unpublished if we choose. (We plan to publish them anyway.)
+- Charging for hosting, private rooms, and team or company features is permitted. Anyone else may also host the OSS game. We sell hosting, convenience, and the team experience, not the code.
+- Upstream copyright notices and credits stay. Code derived from XPilot can't be relicensed. Outside contributions arrive under the GPL, so no CLA is needed while paid features live in separate private code.
+- **Name:** the project will be renamed before launch, and the hosted product gets its own brand ("<Name>, based on XPilot") rather than implying it is official XPilot. Check trademarks for the chosen name, and avoid confusion with the unrelated xPilot flight-sim client.
+
+## 5. Phased roadmap
 
 | Phase | Deliverable | Exit criteria |
 |---|---|---|
@@ -81,11 +104,14 @@ symphony api (Hapi) ── signed join token (event, player, room) ──▶ xpi
 | 1 | Asset loaders (`.xp`, `.xp2`, shipshapes, robots.txt) in `packages/assets` | All 23 classic maps parse; snapshot tests |
 | 2 | `packages/sim` kinematics, gravity, walls + trace recorder | Golden traces match within 1e-6 for 600 frames |
 | 3 | Shots, explosions, items, ball; robots port | Bot-vs-bot match traces match reference |
-| 4 | `apps/server` (Node WS, rooms) + `apps/client` (Canvas/WebGL) | 8 players + bots, <50 ms server tick budget |
-| 5 | Arcade ruleset, touch/gamepad, polish | Playtest |
-| 6 | Symphony adapter: join tokens, lazy route, results webhook | Launch inside a symphony event |
+| 4 | `apps/server` (Node WS, rooms, admin socket, auth/results hooks) + `apps/client` (Canvas/WebGL) | 8 players + bots, <50 ms server tick budget |
+| 4b | CI release pipeline: tagged game-server image + client bundle | Private infra deploys only tagged artifacts |
+| 5 | Arcade ruleset, team modes, spectator mode, touch/gamepad | Playtest |
+| 6 (private) | Hosted product: Fargate party tasks, Redis leases, team leaderboards, spectator events, billing | Paid friend and company rooms live |
+| 7 (private) | Symphony team break-time integration | Launch inside a Symphony event |
 
-## 5. Open questions
+## 6. Open questions
 - Do we upstream improvements to Infinity (e.g. a headless trace mode)? Recommended, since it's cheap goodwill and kekyo is active.
-- Do we pick AGPL-3.0-or-later for the hosted server? It's compatible with GPL-2.0-or-later and keeps hosted forks open.
+- New project name (blocks repo rename, package names, and branding).
+- ~~AGPL vs GPL~~: decided GPL-2.0-or-later (§4).
 - Does symphony want one generic "game plug-in" contract (tennis, xpilot, future games)?
