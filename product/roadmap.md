@@ -10,21 +10,21 @@ Each line under Now, Next, and Later names one feature slug in backticks.
 ## Direction
 
 Open-source, browser-first arcade XPilot with faithful physics proven against
-the original server. See `docs/PLAN.md`.
+the original server. See `CURRENT_PRODUCT_STATE.md` and `sources/`.
 
 ## Now
 
 - `core-game-mvp`: parity-tested TypeScript sim, game server, browser client,
-  and tagged release artifacts (PLAN phases 0–4b).
+  and tagged release artifacts.
 
 ## Next
 
 - `arcade-ruleset`: team modes, spectator mode, gamepad and touch controls,
-  short rounds (PLAN phase 5).
+  short rounds.
 
 ## Later
 
 ## Not now
 
-- AGPL relicensing (decided GPL-2.0-or-later; PLAN §4).
+- AGPL relicensing (decided GPL-2.0-or-later; see `CURRENT_PRODUCT_STATE.md`).
 - On-prem or self-hosted distribution of the hosted product.

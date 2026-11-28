@@ -2,7 +2,7 @@
 
 A modern, browser-first arcade take on **XPilot**, the classic 1991 GNU/Linux multiplayer gravity-combat game. It keeps the original physics, maps, ship shapes, and robots, rebuilt in TypeScript and checked frame by frame against the real XPilot server.
 
-> Status: planning. See [docs/PLAN.md](docs/PLAN.md). `xpilot-arcade` is a working name, and the project will be renamed before launch.
+> Status: planning. See [product/roadmap.md](product/roadmap.md) and [product/](product/). `xpilot-arcade` is a working name, and the project will be renamed before launch.
 
 ## Approach
 - **Faithful core.** A deterministic TypeScript simulation ported from XPilot NG / [XPilot Infinity](https://github.com/kekyo/xpilot-infinity), verified against the upstream C server with golden-trace parity tests.
