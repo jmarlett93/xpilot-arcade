@@ -13,7 +13,7 @@ Sources: origin/main tree (no product/), local branch prd/core-game-mvp (PRD, lo
 
 | Slug | Where | Evidence | Next |
 | --- | --- | --- | --- |
-| `core-game-mvp` | branch `prd/core-game-mvp` | Approved v3 @ 5906936; log entry 414c1e6; v4 @ 032b18a (references only) awaiting approval | Approve v4, distill it, then merge the pull request onto `main` with the PRD, `log.md`, and product context |
+| `core-game-mvp` | branch `prd/core-game-mvp` | Approved v4 @ 032b18a (supersedes v3 @ 5906936); log entries 414c1e6, 0c64015 | Merge the pull request onto `main` with the PRD, `log.md`, and product context |
 
 ## Discovery
 
