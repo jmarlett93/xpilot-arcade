@@ -2,9 +2,9 @@
 
 ## Changed in this draft
 
-- Added: FR-reconnect and AC-reconnect (Functional requirements, Acceptance criteria); FR-rebind and AC-rebind (Functional requirements, Acceptance criteria); Q-results-interval (Risks and open questions); a faithfulness risk (Risks and open questions).
-- Changed: Story 2 no longer says physics feel like original XPilot (User stories); FR-physics drops "classic default rules and constants" (Functional requirements); Results Webhook delivery is periodic and on shutdown, not per finished Match (Primary journey, FR-results, AC-results-sent); the reconnect path is a 15-second grace (Primary journey); "Session" is replaced with "run" in the success measure (Desired outcome); Q-parity-success, Q-match-length, Q-reconnect, and Q-controls are resolved (Risks and open questions).
-- Removed: Q-physics-check, because physics faithfulness is not an MVP criterion (D-2.1); rebinding as an open choice under UX (replaced by FR-rebind).
+- Added: FR-webhook-retry and AC-webhook-retry (Functional requirements, Acceptance criteria).
+- Changed: FR-results names a Host-set interval with a 60-second default and keeps departed Players until a delivery succeeds (Functional requirements); the unreachable-webhook path describes the retry behavior (Primary journey); AC-results-sent uses the default interval (Acceptance criteria); Q-results-interval and Q-webhook-retry are resolved (Risks and open questions).
+- Removed: none.
 
 ## Terms
 
@@ -51,7 +51,7 @@ Alternate and failure paths:
 - **Join Token required, missing or invalid:** the Player sees a clear "not admitted" message and doesn't join.
 - **Game Server full:** the Player sees a "server full" message.
 - **Connection drops briefly:** the Ship and score are held for 15 seconds. Reconnecting within that time resumes them. After 15 seconds the Player is removed and joining again starts fresh.
-- **Results Webhook unreachable:** the Match continues, and delivery is retried (Q-webhook-retry).
+- **Results Webhook unreachable:** the Match continues. Each delivery is retried 3 times with backoff and then dropped with a logged error. The next delivery carries full current totals.
 
 ## In scope
 
@@ -82,7 +82,8 @@ Alternate and failure paths:
 - **FR-maps:** The Host can name any bundled Classic Map at start. A Map that fails to load stops startup with an error that names the file.
 - **FR-start:** One documented command starts the Game Server and prints the URL to share.
 - **FR-join-token:** When the Host configures a verification key, joins without a valid, unexpired Join Token are refused with a visible message.
-- **FR-results:** When the Host configures a Results Webhook, the Game Server sends the running Match's results (Players, kills, deaths, score) on a fixed interval (Q-results-interval) and once more on shutdown. A Player who left since the last delivery is included in the next one.
+- **FR-results:** When the Host configures a Results Webhook, the Game Server sends the running Match's results (Players, kills, deaths, score) on a Host-set interval (default 60 seconds) and once more on shutdown. Each delivery carries cumulative totals. A Player who left stays in deliveries until one containing them succeeds.
+- **FR-webhook-retry:** A failed delivery is retried 3 times with backoff, then dropped, and an error naming the webhook and the failure appears in the Game Server log.
 - **FR-capacity:** The Host sets a Player limit. Joins beyond it are refused with "server full."
 - **FR-leave:** A Player who selects Leave is removed from the Match at once.
 - **FR-reconnect:** A Player whose connection drops keeps their Ship and score for 15 seconds. Reconnecting from the same browser within that time resumes them. After that, the Player is removed.
@@ -117,8 +118,8 @@ Alternate and failure paths:
 - **Q-match-length:** Resolved (D-2.2). The Match is continuous.
 - **Q-reconnect:** Resolved (D-2.3). 15-second grace, score kept.
 - **Q-controls:** Resolved (D-2.4). Rebindable, remembered in the browser.
-- **Q-results-interval:** How often does a continuous Match send results to the Results Webhook?
-- **Q-webhook-retry:** How many retries for an unreachable Results Webhook, and what happens after they fail?
+- **Q-results-interval:** Resolved (D-3.1). Host-set, default 60 seconds, plus on shutdown.
+- **Q-webhook-retry:** Resolved (D-3.2). 3 retries with backoff, then dropped and logged.
 - **Q-name:** What is the project name? It blocks release artifact names, not product behavior.
 - **Risk:** README and PLAN promise faithful classic physics, but this PRD neither requires nor verifies it (D-1.3, D-2.1). Physics may drift from classic XPilot, and the README claim may need softening.
 
@@ -130,9 +131,10 @@ Alternate and failure paths:
 - **AC-maps-load:** Each bundled Classic Map starts a playable Match. A broken map stops startup with an error that names it.
 - **AC-start-one-command:** On a clean machine, following the README, the documented single command starts a Game Server whose URL is playable.
 - **AC-token-refused:** With a key configured, a join with a missing, invalid, or expired Join Token is refused with a visible message.
-- **AC-results-sent:** With a Results Webhook configured, a delivery with every current and recently departed Player's stats arrives on each interval and once more on Game Server shutdown.
+- **AC-results-sent:** With a Results Webhook configured, a delivery with every current and recently departed Player's stats arrives every 60 seconds by default, or at the Host-set interval, and once more on Game Server shutdown.
 - **AC-reconnect:** When a Player's connection drops and returns within 15 seconds, the same Ship and score resume. After 15 seconds, the Ship is gone and rejoining starts at zero.
 - **AC-rebind:** A Player rebinds thrust to a new key, reloads the page, and thrust still uses the new key.
+- **AC-webhook-retry:** With the webhook down, the Game Server log shows 3 retries and then one error for that delivery. When the webhook recovers, the next delivery has correct cumulative totals, including Players who left during the outage.
 - **AC-server-full:** At the Player limit, another join is refused with "server full."
 - **AC-demo-load:** A Demo Server holds 8 Players plus Robots for 30 minutes without desync.
 - **AC-selfhost-10min:** A Host new to the repository goes from README to playing in their own browser in under 10 minutes.
