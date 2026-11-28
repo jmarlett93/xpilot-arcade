@@ -36,3 +36,16 @@ Open:
 - Risk: README promises faithful classic physics, but the PRD neither requires nor verifies it (D-1.3, D-2.1)
 
 Evidence: product/prds/core-game-mvp.md@5906936
+
+## [2026-11-28] prd-approved | core-game-mvp v4 @ 032b18a
+
+Approval: "approve core-game-mvp v4 @ 032b18a" (product/prds/core-game-mvp.md v4 @ 032b18a)
+
+Decisions:
+- D-4.1 docs/PLAN.md removed; its decisions moved to CURRENT_PRODUCT_STATE.md and its research to product/sources/ → Constraints and dependencies, Risks and open questions (references only; no product behavior changed)
+
+Open:
+- Q-name Project name (blocks product behavior: no)
+- Risk: README promises faithful classic physics verified by parity tests, but the PRD neither requires nor verifies it (D-1.3, D-2.1)
+
+Evidence: product/prds/core-game-mvp.md@032b18a, supersedes the v3 entry above
