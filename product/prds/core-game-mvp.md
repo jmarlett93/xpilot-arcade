@@ -2,9 +2,9 @@
 
 ## Changed in this draft
 
-- Added: every section (first draft).
-- Changed: none.
-- Removed: Story "A Contributor changes simulation code, and CI reports whether it still matches the reference XPilot server" and its CI parity requirement (decision D-1.3); the "parity suite passes in CI" clause from the Demo Server success measure (follows from D-1.3, to confirm as Q-parity-success).
+- Added: FR-reconnect and AC-reconnect (Functional requirements, Acceptance criteria); FR-rebind and AC-rebind (Functional requirements, Acceptance criteria); Q-results-interval (Risks and open questions); a faithfulness risk (Risks and open questions).
+- Changed: Story 2 no longer says physics feel like original XPilot (User stories); FR-physics drops "classic default rules and constants" (Functional requirements); Results Webhook delivery is periodic and on shutdown, not per finished Match (Primary journey, FR-results, AC-results-sent); the reconnect path is a 15-second grace (Primary journey); "Session" is replaced with "run" in the success measure (Desired outcome); Q-parity-success, Q-match-length, Q-reconnect, and Q-controls are resolved (Risks and open questions).
+- Removed: Q-physics-check, because physics faithfulness is not an MVP criterion (D-2.1); rebinding as an open choice under UX (replaced by FR-rebind).
 
 ## Terms
 
@@ -28,13 +28,13 @@ XPilot is a classic multiplayer gravity-combat game. Its original line has been 
 
 ## Desired outcome and success measures
 
-- A Demo Server holds 8 Players plus Robots for a 30-minute Session without desync.
+- A Demo Server holds 8 Players plus Robots for a 30-minute run without desync.
 - A Host who has never seen the repository can start a Game Server and join it from a browser in under 10 minutes using only the README.
 
 ## User stories
 
 1. A Player opens a Host's game URL, enters a name, and is flying in a running Match within 30 seconds.
-2. A Player fights Robots and other Players on a Classic Map, with physics that feel like original XPilot.
+2. A Player fights Robots and other Players on a Classic Map.
 3. A Host starts a Game Server with one command, picks a Classic Map, and shares the URL.
 4. A Host turns on Join Token checks and a Results Webhook so their platform can admit Players and receive Match scores.
 
@@ -44,14 +44,14 @@ XPilot is a classic multiplayer gravity-combat game. Its original line has been 
 2. The Host shares the URL.
 3. A Player opens it, enters a name, and selects Join.
 4. The Player's Ship spawns into the running Dogfight Match with Robots and other Players.
-5. The Player flies, fights, collects Items, dies, and respawns. The scoreboard updates.
+5. The Player flies, fights, collects Items, dies, and respawns. The scoreboard updates. The Match runs continuously; scores accumulate until the Player leaves or the Game Server stops.
 6. The Player leaves. Their Ship is removed. Robots top up the Match.
 
 Alternate and failure paths:
 - **Join Token required, missing or invalid:** the Player sees a clear "not admitted" message and doesn't join.
 - **Game Server full:** the Player sees a "server full" message.
-- **Connection drops briefly:** the Player rejoins the same Ship within a grace period (Q-reconnect).
-- **Results Webhook unreachable:** the Match continues. Results delivery is retried (Q-webhook-retry).
+- **Connection drops briefly:** the Ship and score are held for 15 seconds. Reconnecting within that time resumes them. After 15 seconds the Player is removed and joining again starts fresh.
+- **Results Webhook unreachable:** the Match continues, and delivery is retried (Q-webhook-retry).
 
 ## In scope
 
@@ -76,21 +76,23 @@ Alternate and failure paths:
 
 - **FR-join:** Opening the Game Server URL shows a name entry and Join. Joining places the Player's Ship in the running Match.
 - **FR-dogfight:** Every Ship can damage every other Ship. Kills and deaths update the Match scoreboard.
-- **FR-physics:** Ships thrust, turn, and are affected by Map gravity, walls, shots, and explosions, using the classic XPilot default rules and constants.
+- **FR-physics:** Ships thrust and turn, and Map gravity, walls, shots, and explosions affect them.
 - **FR-robots:** The Game Server fills the Match with Robots up to a Host-set count. A Robot leaves when a Player joins and the count is exceeded.
 - **FR-items:** Items appear on the Map per its settings, and picking one up changes the Ship as in classic XPilot.
 - **FR-maps:** The Host can name any bundled Classic Map at start. A Map that fails to load stops startup with an error that names the file.
 - **FR-start:** One documented command starts the Game Server and prints the URL to share.
 - **FR-join-token:** When the Host configures a verification key, joins without a valid, unexpired Join Token are refused with a visible message.
-- **FR-results:** When the Host configures a Results Webhook, the Game Server sends each finished Match's results (Players, kills, deaths, score) to it.
+- **FR-results:** When the Host configures a Results Webhook, the Game Server sends the running Match's results (Players, kills, deaths, score) on a fixed interval (Q-results-interval) and once more on shutdown. A Player who left since the last delivery is included in the next one.
 - **FR-capacity:** The Host sets a Player limit. Joins beyond it are refused with "server full."
-- **FR-leave:** A Player who closes the tab or selects Leave is removed from the Match.
+- **FR-leave:** A Player who selects Leave is removed from the Match at once.
+- **FR-reconnect:** A Player whose connection drops keeps their Ship and score for 15 seconds. Reconnecting from the same browser within that time resumes them. After that, the Player is removed.
+- **FR-rebind:** The Player can rebind every control in a settings panel. Bindings are remembered in that browser. Classic XPilot keys are the defaults.
 - **FR-release:** Each tagged release publishes a Game Server artifact and browser client bundle, with a link to the exact source.
 - **FR-source-link:** The browser client shows a link to its source and license.
 
 ## UX and accessibility requirements
 
-- Default controls follow classic XPilot keys and are rebindable (Q-controls).
+- The controls reference is visible from the settings panel (see FR-rebind).
 - Non-canvas UI (name entry, errors, menus) is keyboard-operable and screen-reader labeled, with WCAG 2.2 AA contrast.
 - Essential state (score, fuel, shield, death/respawn) is shown as text as well as graphics.
 - The game avoids rapid full-screen flashing.
@@ -111,14 +113,14 @@ Alternate and failure paths:
 
 ## Risks and open questions
 
-- **Q-parity-success:** With the CI parity suite out of scope, is the Demo Server success measure just "8 Players + Robots, 30 minutes, no desync"?
-- **Q-physics-check:** With no parity suite, how do we accept "feels like original XPilot" (e.g. side-by-side playtest by XPilot veterans)?
-- **Q-reconnect:** How long is the grace period for rejoining after a dropped connection?
+- **Q-parity-success:** Resolved (D-2.1). The Demo Server measure is 8 Players plus Robots, 30 minutes, no desync.
+- **Q-match-length:** Resolved (D-2.2). The Match is continuous.
+- **Q-reconnect:** Resolved (D-2.3). 15-second grace, score kept.
+- **Q-controls:** Resolved (D-2.4). Rebindable, remembered in the browser.
+- **Q-results-interval:** How often does a continuous Match send results to the Results Webhook?
 - **Q-webhook-retry:** How many retries for an unreachable Results Webhook, and what happens after they fail?
-- **Q-controls:** Must key rebinding be in the MVP, or are fixed classic keys enough?
-- **Q-match-length:** Is a Dogfight Match continuous, or timed with results sent at the end?
-- **Q-name:** What is the project name? It blocks release artifact names.
-- **Risk:** without automated parity checks, physics may drift from classic XPilot unnoticed.
+- **Q-name:** What is the project name? It blocks release artifact names, not product behavior.
+- **Risk:** README and PLAN promise faithful classic physics, but this PRD neither requires nor verifies it (D-1.3, D-2.1). Physics may drift from classic XPilot, and the README claim may need softening.
 
 ## Acceptance criteria
 
@@ -128,7 +130,9 @@ Alternate and failure paths:
 - **AC-maps-load:** Each bundled Classic Map starts a playable Match. A broken map stops startup with an error that names it.
 - **AC-start-one-command:** On a clean machine, following the README, the documented single command starts a Game Server whose URL is playable.
 - **AC-token-refused:** With a key configured, a join with a missing, invalid, or expired Join Token is refused with a visible message.
-- **AC-results-sent:** With a Results Webhook configured, each finished Match sends one results delivery with every participating Player's stats.
+- **AC-results-sent:** With a Results Webhook configured, a delivery with every current and recently departed Player's stats arrives on each interval and once more on Game Server shutdown.
+- **AC-reconnect:** When a Player's connection drops and returns within 15 seconds, the same Ship and score resume. After 15 seconds, the Ship is gone and rejoining starts at zero.
+- **AC-rebind:** A Player rebinds thrust to a new key, reloads the page, and thrust still uses the new key.
 - **AC-server-full:** At the Player limit, another join is refused with "server full."
 - **AC-demo-load:** A Demo Server holds 8 Players plus Robots for 30 minutes without desync.
 - **AC-selfhost-10min:** A Host new to the repository goes from README to playing in their own browser in under 10 minutes.
