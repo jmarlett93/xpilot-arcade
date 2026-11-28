@@ -2,7 +2,7 @@
 
 Harvested: 2026-11-28
 Default branch: main @ 182f190 (remote refreshed)
-Sources: origin/main tree (no product/ or docs/features/), 1 worktree (main, clean), no other remote branches, no open PRs, Herdr worktree list unavailable (not run inside a Herdr git workspace), no local approval records.
+Sources: origin/main tree (no product/), local branch prd/core-game-mvp (PRD, log entry, product context), worktree main checkout only, no open PRs before this one, no Herdr worktrees for this repo, local approval record for core-game-mvp.
 
 ## Not on the roadmap
 
@@ -13,6 +13,7 @@ Sources: origin/main tree (no product/ or docs/features/), 1 worktree (main, cle
 
 | Slug | Where | Evidence | Next |
 | --- | --- | --- | --- |
+| `core-game-mvp` | branch `prd/core-game-mvp` | Approved v3 @ 5906936; log entry 414c1e6; v4 @ 032b18a (references only) awaiting approval | Approve v4, distill it, then merge the pull request onto `main` with the PRD, `log.md`, and product context |
 
 ## Discovery
 
@@ -33,7 +34,6 @@ Sources: origin/main tree (no product/ or docs/features/), 1 worktree (main, cle
 
 | Slug | Roadmap line | Next |
 | --- | --- | --- |
-| `core-game-mvp` | Now | `product-spec` (starting now) |
 | `arcade-ruleset` | Next | `product-spec` when the human wants to start it |
 
 ## Blocked
