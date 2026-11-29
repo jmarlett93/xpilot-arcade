@@ -2,6 +2,10 @@
 
 Status: planned
 
+## Changed since v2
+
+- Changed: Guidance manifests now list AGENTS.md and applicable Cursor rules; no PR order, scope or ownership change (realignment RA-001)
+
 ## Changed since v1
 
 - Added: dependencies PR-08, PR-11, PR-12, PR-14, PR-15 and PR-16 for Publish Release Artifacts from a tag (PR-18), so the `v0.0.1-rc.1` tag is a playable build (Sequence table, PR-18, Dependency graph, Parallel groups)
