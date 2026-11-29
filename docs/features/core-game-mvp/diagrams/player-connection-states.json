@@ -73,7 +73,7 @@
     {
       "id": "removed",
       "label": "Removed",
-      "description": "kept for results",
+      "description": "to outbox if webhook",
       "type": "process",
       "size": {
         "columns": 3,
@@ -117,7 +117,7 @@
     {
       "from": "held",
       "to": "playing",
-      "label": "resume \u2264 15 s",
+      "label": "resume ≤ 15 s",
       "fromSide": "bottom",
       "toSide": "bottom"
     },
