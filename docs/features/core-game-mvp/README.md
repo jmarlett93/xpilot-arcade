@@ -2,9 +2,12 @@
 
 Status: planned
 
-## Changed since v2
+## Changed since v3
 
-- Added: links to the sequence and the 20 PR notes (Documents).
+- Changed: the pack now awaits the PR sequence approval checkpoint; the requirements checkpoint passed (lede)
+- Changed: the sequence has 19 pull requests; the PR-14 note now also covers the Source Link (Documents)
+- Removed: the link to Show the Source Link, merged into PR-14 (Documents)
+- Removed: four decisions the requirements approval (HR-003) resolved: typical broadband (D-009), proposed checks (D-010), same-named Players without tokens (D-011), meaning of "playable" (D-012) (Decisions awaiting the human)
 
 The first playable version of the game: a Host starts a Game Server with one command on
 a classic XPilot map, shares the printed link, and Players join from a desktop browser to
@@ -13,7 +16,7 @@ optionally require signed Join Tokens, receive Match results at a webhook, and p
 health check. Tagged releases publish the server and the browser client, and a public
 Demo Server shows the game.
 
-Nothing is built yet; this pack is the plan awaiting the requirements approval
+Nothing is built yet; this pack is the plan awaiting the PR sequence approval
 checkpoint.
 
 ## Systems touched
@@ -54,17 +57,19 @@ at shutdown, with retries.
 
 ## Decisions awaiting the human
 
-The technical spec lists five: the measurable meaning of "typical broadband", approval of
-the proposed checks for PRD lines that had none, the Demo Server host, whether no-token
-results must tell same-named Players apart, and the meaning of "playable" for the bundled
-Maps. The project name (Q-name) stays open and blocks only final artifact names.
+- The Demo Server host (Q-demo-host): provider, domain and who pays. It blocks only the
+  Demo Server.
+- The project name (Q-name): artifacts use the placeholder `xpilot-arcade` unless it is
+  answered before the first release tag.
+- Approval to push the first release tag `v0.0.1-rc.1`, asked separately after the
+  release PR merges.
 
 ## Documents
 
 - [Technical spec](technical-spec.md): behaviors and the 21 named requirements
 - [Architecture overview](architecture-overview.md): end state, models, contracts, diagrams
 - [Glossary](glossary.md): the naming contract
-- [Sequence](sequence.md): the 20 pull requests, their order and dependency graph
+- [Sequence](sequence.md): the 19 pull requests, their order and dependency graph
 - PR notes:
   - [Create the project skeleton with checks and bundled Maps](prs/01-infra-project-skeleton.md)
   - [Spike Ship flight on the ndh Map](prs/02-backend-ship-flight-spike.md)
@@ -79,10 +84,9 @@ Maps. The project name (Q-name) stays open and blocks only final artifact names.
   - [Steer Robots to fly and fight](prs/11-backend-robots.md)
   - [Spawn and apply Items](prs/12-backend-items.md)
   - [Show the join and connection screens](prs/13-frontend-client-screens.md)
-  - [Send Player Input from rebindable keys](prs/14-frontend-player-input.md)
+  - [Send Player Input from rebindable keys and show the Source Link](prs/14-frontend-player-input.md)
   - [Render the Match view](prs/15-frontend-match-view.md)
   - [Make menus keyboard and screen-reader accessible](prs/16-frontend-accessible-menus.md)
-  - [Show the Source Link](prs/17-frontend-source-link.md)
   - [Publish Release Artifacts from a tag](prs/18-infra-tagged-release.md)
   - [Document self-hosting in the README](prs/19-infra-self-hosting-readme.md)
   - [Run the Demo Server](prs/20-infra-demo-server.md)

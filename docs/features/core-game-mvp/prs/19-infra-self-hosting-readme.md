@@ -2,11 +2,15 @@
 
 Status: planned
 
+## Changed since v1
+
+- Changed: the timed 10-minute run uses the `v0.0.1-rc.1` prerelease, which includes every game PR; no second tag (Checks)
+
 Before: the README describes the project and says "Status: planning".
 After: the README has "Run a Game Server", the Map list, the options table matching `--help`, "Join Tokens", "Results Webhook", "Health Check" and credits.
 See it: a person who has never seen the repository follows only the README and is playing in under 10 minutes.
 Files: planned: `README.md`, one test comparing its options table with `--help`
-Checks: planned: `npm run check`; one timed human run
+Checks: planned: `npm run check`; one timed human run on the `v0.0.1-rc.1` prerelease
 
 Area: infrastructure. Depends on: Deliver Match results to the Results Webhook (PR-08), Publish Release Artifacts from a tag (PR-18).
 

@@ -11,21 +11,7 @@
       },
       "gridPosition": {
         "x": 1,
-        "y": 1
-      }
-    },
-    {
-      "id": "pr02",
-      "label": "02 Flight spike",
-      "description": "Spike Ship flight on the ndh Map",
-      "type": "process",
-      "size": {
-        "columns": 3,
-        "rows": 2
-      },
-      "gridPosition": {
-        "x": 5,
-        "y": 5
+        "y": 9
       }
     },
     {
@@ -40,6 +26,20 @@
       "gridPosition": {
         "x": 5,
         "y": 9
+      }
+    },
+    {
+      "id": "pr02",
+      "label": "02 Flight spike",
+      "description": "Spike Ship flight on the ndh Map",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 9,
+        "y": 5
       }
     },
     {
@@ -113,34 +113,6 @@
       }
     },
     {
-      "id": "pr12",
-      "label": "12 Items",
-      "description": "Spawn and apply Items",
-      "type": "process",
-      "size": {
-        "columns": 3,
-        "rows": 2
-      },
-      "gridPosition": {
-        "x": 21,
-        "y": 1
-      }
-    },
-    {
-      "id": "pr08",
-      "label": "08 Results",
-      "description": "Deliver Match results to the Results Webhook",
-      "type": "process",
-      "size": {
-        "columns": 3,
-        "rows": 2
-      },
-      "gridPosition": {
-        "x": 25,
-        "y": 9
-      }
-    },
-    {
       "id": "pr10",
       "label": "10 Dogfight",
       "description": "Resolve Dogfight Kills and Respawns",
@@ -155,23 +127,23 @@
       }
     },
     {
-      "id": "pr13",
-      "label": "13 Screens",
-      "description": "Show the join and connection screens",
+      "id": "pr08",
+      "label": "08 Results",
+      "description": "Deliver Match results to the Results Webhook",
       "type": "process",
       "size": {
         "columns": 3,
         "rows": 2
       },
       "gridPosition": {
-        "x": 29,
+        "x": 25,
         "y": 13
       }
     },
     {
-      "id": "pr11",
-      "label": "11 Robots",
-      "description": "Steer Robots to fly and fight",
+      "id": "pr12",
+      "label": "12 Items",
+      "description": "Spawn and apply Items",
       "type": "process",
       "size": {
         "columns": 3,
@@ -180,20 +152,6 @@
       "gridPosition": {
         "x": 29,
         "y": 1
-      }
-    },
-    {
-      "id": "pr14",
-      "label": "14 Player Input",
-      "description": "Send Player Input from rebindable keys",
-      "type": "process",
-      "size": {
-        "columns": 3,
-        "rows": 2
-      },
-      "gridPosition": {
-        "x": 33,
-        "y": 13
       }
     },
     {
@@ -211,9 +169,37 @@
       }
     },
     {
-      "id": "pr16",
-      "label": "16 Menus a11y",
-      "description": "Make menus keyboard and screen-reader accessible",
+      "id": "pr13",
+      "label": "13 Screens",
+      "description": "Show the join and connection screens",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 29,
+        "y": 17
+      }
+    },
+    {
+      "id": "pr11",
+      "label": "11 Robots",
+      "description": "Steer Robots to fly and fight",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 33,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr14",
+      "label": "14 Input, Source",
+      "description": "Send Player Input from rebindable keys and show the Source Link",
       "type": "process",
       "size": {
         "columns": 3,
@@ -225,9 +211,9 @@
       }
     },
     {
-      "id": "pr17",
-      "label": "17 Source Link",
-      "description": "Show the Source Link",
+      "id": "pr16",
+      "label": "16 Menus a11y",
+      "description": "Make menus keyboard and screen-reader accessible",
       "type": "process",
       "size": {
         "columns": 3,
@@ -235,7 +221,7 @@
       },
       "gridPosition": {
         "x": 37,
-        "y": 13
+        "y": 17
       }
     },
     {
@@ -249,7 +235,7 @@
       },
       "gridPosition": {
         "x": 37,
-        "y": 5
+        "y": 9
       }
     },
     {
@@ -269,7 +255,7 @@
     {
       "id": "pr20",
       "label": "20 Demo Server",
-      "description": "Run the Demo Server (blocked: Q-demo-host)",
+      "description": "Run the Demo Server",
       "type": "process",
       "size": {
         "columns": 3,
@@ -277,7 +263,7 @@
       },
       "gridPosition": {
         "x": 41,
-        "y": 1
+        "y": 5
       },
       "color": "yellow"
     }
@@ -285,14 +271,14 @@
   "edges": [
     {
       "from": "pr01",
-      "to": "pr02",
+      "to": "pr03",
       "fromSide": "right",
-      "toSide": "top"
+      "toSide": "left"
     },
     {
-      "from": "pr01",
-      "to": "pr03",
-      "fromSide": "bottom",
+      "from": "pr03",
+      "to": "pr02",
+      "fromSide": "top",
       "toSide": "left"
     },
     {
@@ -312,34 +298,40 @@
       "to": "pr07"
     },
     {
-      "from": "pr07",
-      "to": "pr08"
-    },
-    {
       "from": "pr02",
-      "to": "pr09"
+      "to": "pr09",
+      "fromSide": "right",
+      "toSide": "left"
     },
     {
       "from": "pr05",
-      "to": "pr09"
+      "to": "pr09",
+      "fromSide": "top",
+      "toSide": "bottom"
     },
     {
       "from": "pr09",
-      "to": "pr10"
+      "to": "pr10",
+      "fromSide": "right",
+      "toSide": "left"
     },
     {
       "from": "pr07",
       "to": "pr10",
       "fromSide": "top",
-      "toSide": "bottom"
-    },
-    {
-      "from": "pr10",
-      "to": "pr11"
+      "toSide": "left"
     },
     {
       "from": "pr09",
-      "to": "pr12"
+      "to": "pr12",
+      "fromSide": "top",
+      "toSide": "left"
+    },
+    {
+      "from": "pr07",
+      "to": "pr08",
+      "fromSide": "bottom",
+      "toSide": "left"
     },
     {
       "from": "pr07",
@@ -348,8 +340,16 @@
       "toSide": "left"
     },
     {
-      "from": "pr13",
-      "to": "pr14"
+      "from": "pr10",
+      "to": "pr15",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "pr12",
+      "to": "pr15",
+      "fromSide": "bottom",
+      "toSide": "top"
     },
     {
       "from": "pr13",
@@ -359,38 +359,56 @@
     },
     {
       "from": "pr10",
-      "to": "pr15"
+      "to": "pr11",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "from": "pr13",
+      "to": "pr14",
+      "fromSide": "right",
+      "toSide": "left"
     },
     {
       "from": "pr14",
-      "to": "pr16"
+      "to": "pr16",
+      "fromSide": "right",
+      "toSide": "left"
     },
     {
-      "from": "pr14",
-      "to": "pr17"
+      "from": "pr15",
+      "to": "pr18",
+      "fromSide": "right",
+      "toSide": "top"
     },
     {
-      "from": "pr17",
+      "from": "pr11",
+      "to": "pr18",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "pr16",
       "to": "pr18",
       "fromSide": "top",
       "toSide": "bottom"
     },
     {
       "from": "pr08",
+      "to": "pr18",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "from": "pr18",
       "to": "pr19",
       "fromSide": "right",
       "toSide": "left"
     },
     {
       "from": "pr18",
-      "to": "pr19",
-      "fromSide": "right",
-      "toSide": "top"
-    },
-    {
-      "from": "pr18",
       "to": "pr20",
-      "fromSide": "top",
+      "fromSide": "right",
       "toSide": "left"
     }
   ],
