@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    { "id": "tag", "label": "Version tag", "description": "vX.Y.Z on main", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 7, "y": 1 } },
+    { "id": "ci", "label": "Release workflow", "description": "check and build", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 7, "y": 4 } },
+    { "id": "release", "label": "GitHub Release", "description": "server tarball, client bundle", "type": "process", "size": { "columns": 3, "rows": 2 }, "gridPosition": { "x": 7, "y": 7 } },
+    { "id": "host", "label": "Host machine", "description": "npx <tarball> --map", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 3, "y": 11 } },
+    { "id": "demo", "label": "Demo Server", "description": "TLS proxy + Game Server", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 11, "y": 11 } }
+  ],
+  "edges": [
+    { "from": "tag", "to": "ci", "label": "push", "fromSide": "bottom", "toSide": "top" },
+    { "from": "ci", "to": "release", "label": "publish", "fromSide": "bottom", "toSide": "top", "pulse": "forward" },
+    { "from": "release", "to": "host", "label": "download", "fromSide": "bottom", "toSide": "top" },
+    { "from": "release", "to": "demo", "label": "deploy", "fromSide": "bottom", "toSide": "top" }
+  ]
+}

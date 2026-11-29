@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    { "id": "delivery", "label": "Results Delivery", "description": "Players only, no Robots", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 14, "y": 1 } },
+    { "id": "map", "label": "Classic Map", "description": "walls, bases, fuel", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 2, "y": 4 } },
+    { "id": "match", "label": "Match", "description": "one per Game Server", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 8, "y": 4 } },
+    { "id": "scoreboard", "label": "Scoreboard", "description": "Score, Kills, Deaths", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 14, "y": 4 } },
+    { "id": "item", "label": "Item", "description": "changes a Ship", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 2, "y": 7 } },
+    { "id": "ship", "label": "Ship", "description": "flying, destroyed or held", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 8, "y": 7 } },
+    { "id": "player", "label": "Player", "description": "Display Name, Resume Key", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 5, "y": 10 } },
+    { "id": "robot", "label": "Robot", "description": "fills to Robot Target", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 11, "y": 10 } }
+  ],
+  "edges": [
+    { "from": "match", "to": "map", "label": "runs on", "fromSide": "left", "toSide": "right" },
+    { "from": "match", "to": "scoreboard", "label": "keeps", "fromSide": "right", "toSide": "left" },
+    { "from": "scoreboard", "to": "delivery", "label": "summarized as", "fromSide": "top", "toSide": "bottom" },
+    { "from": "match", "to": "ship", "label": "holds", "fromSide": "bottom", "toSide": "top" },
+    { "from": "ship", "to": "item", "label": "picks up", "fromSide": "left", "toSide": "right" },
+    { "from": "player", "to": "ship", "label": "flies", "fromSide": "top", "toSide": "bottom" },
+    { "from": "robot", "to": "ship", "label": "flies", "fromSide": "top", "toSide": "bottom" }
+  ]
+}

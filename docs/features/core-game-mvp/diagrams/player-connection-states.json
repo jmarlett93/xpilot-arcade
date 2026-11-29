@@ -1,0 +1,143 @@
+{
+  "nodes": [
+    {
+      "id": "entry",
+      "label": "Name entry",
+      "description": "client screen",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 1,
+        "y": 1
+      }
+    },
+    {
+      "id": "joining",
+      "label": "Joining",
+      "description": "Join Request sent",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 7,
+        "y": 1
+      }
+    },
+    {
+      "id": "refused",
+      "label": "Refused",
+      "description": "Join Refusal shown",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 1
+      }
+    },
+    {
+      "id": "playing",
+      "label": "Playing",
+      "description": "Ship in the Match",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 7,
+        "y": 4
+      }
+    },
+    {
+      "id": "held",
+      "label": "Held",
+      "description": "slot and Score kept",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 4
+      }
+    },
+    {
+      "id": "removed",
+      "label": "Removed",
+      "description": "kept for results",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 7,
+        "y": 7
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "entry",
+      "to": "joining",
+      "label": "Join",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "joining",
+      "to": "refused",
+      "label": "refused",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "joining",
+      "to": "playing",
+      "label": "admitted",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "playing",
+      "to": "held",
+      "label": "drop",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "held",
+      "to": "playing",
+      "label": "resume \u2264 15 s",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "from": "held",
+      "to": "removed",
+      "label": "15 s elapsed",
+      "fromSide": "right",
+      "toSide": "right"
+    },
+    {
+      "from": "playing",
+      "to": "removed",
+      "label": "Leave",
+      "fromSide": "left",
+      "toSide": "left"
+    }
+  ],
+  "canvas": {
+    "columns": 19,
+    "rows": 10
+  }
+}

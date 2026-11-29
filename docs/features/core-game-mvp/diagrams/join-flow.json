@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    { "id": "open", "label": "Open Game URL", "description": "token in #fragment if any", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 1, "y": 1 } },
+    { "id": "name", "label": "Enter Display Name", "description": "prefilled from token", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 7, "y": 1 } },
+    { "id": "send", "label": "Send Join Request", "description": "name, token, Resume Key", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 13, "y": 1 } },
+    { "id": "admit", "label": "Admit Player?", "description": "name, token, Player Limit", "type": "decision", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 1, "y": 4 } },
+    { "id": "spawn", "label": "Spawn Ship", "description": "welcome + Resume Key", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 7, "y": 4 } },
+    { "id": "stream", "label": "Stream Snapshots", "description": "Player Input up", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 13, "y": 4 } },
+    { "id": "refuse", "label": "Show Join Refusal", "description": "not admitted, server full", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 1, "y": 7 } }
+  ],
+  "edges": [
+    { "from": "open", "to": "name", "fromSide": "right", "toSide": "left" },
+    { "from": "name", "to": "send", "label": "Join", "fromSide": "right", "toSide": "left" },
+    { "from": "send", "to": "admit", "fromSide": "bottom", "toSide": "top" },
+    { "from": "admit", "to": "spawn", "label": "admitted", "fromSide": "right", "toSide": "left" },
+    { "from": "spawn", "to": "stream", "fromSide": "right", "toSide": "left", "pulse": "forward" },
+    { "from": "admit", "to": "refuse", "label": "refused", "fromSide": "bottom", "toSide": "top" }
+  ]
+}
