@@ -2,12 +2,9 @@
 
 Status: planned
 
-## Changed since v1
+## Changed since v2
 
-- Added: what a Host should know before integrating: same-named Players without tokens, the departed-Player limit, shutdown timing, and how unsupported Map objects behave (Host notes).
-- Changed: Items are six fixed kinds; the decisions awaiting the human are now five, after D-005 to D-008 (End state, Decisions awaiting the human).
-- Changed: the one command is `npx --yes …`; the spec has 21 named requirements (End state, Documents).
-- Removed: the list of six open decisions on Map objects, Items, desync and broadband, replaced by the five remaining requests (Decisions awaiting the human).
+- Added: links to the sequence and the 20 PR notes (Documents).
 
 The first playable version of the game: a Host starts a Game Server with one command on
 a classic XPilot map, shares the printed link, and Players join from a desktop browser to
@@ -67,8 +64,28 @@ Maps. The project name (Q-name) stays open and blocks only final artifact names.
 - [Technical spec](technical-spec.md): behaviors and the 21 named requirements
 - [Architecture overview](architecture-overview.md): end state, models, contracts, diagrams
 - [Glossary](glossary.md): the naming contract
-- Sequence and PR notes: written after this plan is approved; the first simulation PR is a
-  time-boxed spike, and the Demo Server comes last
+- [Sequence](sequence.md): the 20 pull requests, their order and dependency graph
+- PR notes:
+  - [Create the project skeleton with checks and bundled Maps](prs/01-infra-project-skeleton.md)
+  - [Spike Ship flight on the ndh Map](prs/02-backend-ship-flight-spike.md)
+  - [Load the bundled Classic Maps](prs/03-backend-classic-maps.md)
+  - [Model the Match](prs/04-backend-match-model.md)
+  - [Start the Game Server with one command](prs/05-backend-game-server-start.md)
+  - [Verify Join Tokens](prs/06-backend-join-tokens.md)
+  - [Admit and reconnect Players over Game Messages](prs/07-backend-join-and-reconnect.md)
+  - [Deliver Match results to the Results Webhook](prs/08-backend-results-outbox.md)
+  - [Simulate Ship flight](prs/09-backend-ship-flight.md)
+  - [Resolve Dogfight Kills and Respawns](prs/10-backend-dogfight-scoring.md)
+  - [Steer Robots to fly and fight](prs/11-backend-robots.md)
+  - [Spawn and apply Items](prs/12-backend-items.md)
+  - [Show the join and connection screens](prs/13-frontend-client-screens.md)
+  - [Send Player Input from rebindable keys](prs/14-frontend-player-input.md)
+  - [Render the Match view](prs/15-frontend-match-view.md)
+  - [Make menus keyboard and screen-reader accessible](prs/16-frontend-accessible-menus.md)
+  - [Show the Source Link](prs/17-frontend-source-link.md)
+  - [Publish Release Artifacts from a tag](prs/18-infra-tagged-release.md)
+  - [Document self-hosting in the README](prs/19-infra-self-hosting-readme.md)
+  - [Run the Demo Server](prs/20-infra-demo-server.md)
 
 Product source: [`product/prds/core-game-mvp.md`](../../../product/prds/core-game-mvp.md)
 (approved v4).

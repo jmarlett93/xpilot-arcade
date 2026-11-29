@@ -1,0 +1,398 @@
+{
+  "nodes": [
+    {
+      "id": "pr01",
+      "label": "01 Skeleton, Maps",
+      "description": "Create the project skeleton with checks and bundled Maps",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 1,
+        "y": 1
+      }
+    },
+    {
+      "id": "pr02",
+      "label": "02 Flight spike",
+      "description": "Spike Ship flight on the ndh Map",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 5,
+        "y": 5
+      }
+    },
+    {
+      "id": "pr03",
+      "label": "03 Classic Maps",
+      "description": "Load the bundled Classic Maps",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 5,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr04",
+      "label": "04 Match model",
+      "description": "Model the Match",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 9,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr05",
+      "label": "05 Game Server",
+      "description": "Start the Game Server with one command",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr06",
+      "label": "06 Join Tokens",
+      "description": "Verify Join Tokens",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 17,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr09",
+      "label": "09 Ship flight",
+      "description": "Simulate Ship flight",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 17,
+        "y": 5
+      }
+    },
+    {
+      "id": "pr07",
+      "label": "07 Join, reconnect",
+      "description": "Admit and reconnect Players over Game Messages",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 21,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr12",
+      "label": "12 Items",
+      "description": "Spawn and apply Items",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 21,
+        "y": 1
+      }
+    },
+    {
+      "id": "pr08",
+      "label": "08 Results",
+      "description": "Deliver Match results to the Results Webhook",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 25,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr10",
+      "label": "10 Dogfight",
+      "description": "Resolve Dogfight Kills and Respawns",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 25,
+        "y": 5
+      }
+    },
+    {
+      "id": "pr13",
+      "label": "13 Screens",
+      "description": "Show the join and connection screens",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 29,
+        "y": 13
+      }
+    },
+    {
+      "id": "pr11",
+      "label": "11 Robots",
+      "description": "Steer Robots to fly and fight",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 29,
+        "y": 1
+      }
+    },
+    {
+      "id": "pr14",
+      "label": "14 Player Input",
+      "description": "Send Player Input from rebindable keys",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 33,
+        "y": 13
+      }
+    },
+    {
+      "id": "pr15",
+      "label": "15 Match view",
+      "description": "Render the Match view",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 29,
+        "y": 5
+      }
+    },
+    {
+      "id": "pr16",
+      "label": "16 Menus a11y",
+      "description": "Make menus keyboard and screen-reader accessible",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 33,
+        "y": 17
+      }
+    },
+    {
+      "id": "pr17",
+      "label": "17 Source Link",
+      "description": "Show the Source Link",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 37,
+        "y": 13
+      }
+    },
+    {
+      "id": "pr18",
+      "label": "18 Release",
+      "description": "Publish Release Artifacts from a tag",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 37,
+        "y": 5
+      }
+    },
+    {
+      "id": "pr19",
+      "label": "19 README",
+      "description": "Document self-hosting in the README",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 41,
+        "y": 9
+      }
+    },
+    {
+      "id": "pr20",
+      "label": "20 Demo Server",
+      "description": "Run the Demo Server (blocked: Q-demo-host)",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 41,
+        "y": 1
+      },
+      "color": "yellow"
+    }
+  ],
+  "edges": [
+    {
+      "from": "pr01",
+      "to": "pr02",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "from": "pr01",
+      "to": "pr03",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "from": "pr03",
+      "to": "pr04"
+    },
+    {
+      "from": "pr04",
+      "to": "pr05"
+    },
+    {
+      "from": "pr05",
+      "to": "pr06"
+    },
+    {
+      "from": "pr06",
+      "to": "pr07"
+    },
+    {
+      "from": "pr07",
+      "to": "pr08"
+    },
+    {
+      "from": "pr02",
+      "to": "pr09"
+    },
+    {
+      "from": "pr05",
+      "to": "pr09"
+    },
+    {
+      "from": "pr09",
+      "to": "pr10"
+    },
+    {
+      "from": "pr07",
+      "to": "pr10",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "from": "pr10",
+      "to": "pr11"
+    },
+    {
+      "from": "pr09",
+      "to": "pr12"
+    },
+    {
+      "from": "pr07",
+      "to": "pr13",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "from": "pr13",
+      "to": "pr14"
+    },
+    {
+      "from": "pr13",
+      "to": "pr15",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "from": "pr10",
+      "to": "pr15"
+    },
+    {
+      "from": "pr14",
+      "to": "pr16"
+    },
+    {
+      "from": "pr14",
+      "to": "pr17"
+    },
+    {
+      "from": "pr17",
+      "to": "pr18",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "from": "pr08",
+      "to": "pr19",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "pr18",
+      "to": "pr19",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "from": "pr18",
+      "to": "pr20",
+      "fromSide": "top",
+      "toSide": "left"
+    }
+  ],
+  "separators": []
+}
