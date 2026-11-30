@@ -1,0 +1,171 @@
+{
+  "nodes": [
+    {
+      "id": "trigger",
+      "label": "Interval or shutdown",
+      "description": "Results Interval",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 1,
+        "y": 1
+      }
+    },
+    {
+      "id": "build",
+      "label": "Build delivery",
+      "description": "cumulative totals",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 7,
+        "y": 1
+      }
+    },
+    {
+      "id": "post",
+      "label": "POST to webhook",
+      "description": "5 s timeout",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 1
+      }
+    },
+    {
+      "id": "ok",
+      "label": "Got 2xx?",
+      "type": "decision",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 4
+      }
+    },
+    {
+      "id": "clear",
+      "label": "Forget departed",
+      "description": "those in this delivery",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 7,
+        "y": 4
+      }
+    },
+    {
+      "id": "left",
+      "label": "Retries left?",
+      "description": "3 retries",
+      "type": "decision",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 7
+      }
+    },
+    {
+      "id": "wait",
+      "label": "Back off",
+      "description": "1 s, 2 s, 4 s",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 19,
+        "y": 7
+      }
+    },
+    {
+      "id": "drop",
+      "label": "Drop and log",
+      "description": "results.dropped error",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 13,
+        "y": 10
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "trigger",
+      "to": "build",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "build",
+      "to": "post",
+      "fromSide": "right",
+      "toSide": "left",
+      "pulse": "forward"
+    },
+    {
+      "from": "post",
+      "to": "ok",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "ok",
+      "to": "clear",
+      "label": "yes",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "from": "ok",
+      "to": "left",
+      "label": "no",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "left",
+      "to": "wait",
+      "label": "yes",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "from": "wait",
+      "to": "post",
+      "label": "retry",
+      "fromSide": "top",
+      "toSide": "right"
+    },
+    {
+      "from": "left",
+      "to": "drop",
+      "label": "no",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ]
+}

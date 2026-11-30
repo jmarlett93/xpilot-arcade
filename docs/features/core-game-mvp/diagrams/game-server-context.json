@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    { "id": "client", "label": "Browser client", "description": "Player's desktop browser", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 8, "y": 1 } },
+    { "id": "issuer", "label": "Token issuer", "description": "Host platform (optional)", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 14, "y": 1 } },
+    { "id": "maps", "label": "Classic Map files", "description": "bundled, unchanged", "type": "process", "size": { "columns": 3, "rows": 2 }, "gridPosition": { "x": 2, "y": 4 } },
+    { "id": "server", "label": "Game Server", "description": "one Node process, one Match", "type": "process", "size": { "columns": 3, "rows": 2 }, "gridPosition": { "x": 8, "y": 4 } },
+    { "id": "webhook", "label": "Results Webhook", "description": "Host platform (optional)", "type": "process", "size": { "columns": 3, "rows": 2 }, "gridPosition": { "x": 14, "y": 4 } },
+    { "id": "orchestrator", "label": "Host orchestrator", "description": "polls Health Check", "type": "process", "size": { "columns": 3, "rows": 1 }, "gridPosition": { "x": 8, "y": 8 } }
+  ],
+  "edges": [
+    { "from": "issuer", "to": "client", "label": "Join Token", "fromSide": "left", "toSide": "right" },
+    { "from": "client", "to": "server", "label": "Game Messages", "fromSide": "bottom", "toSide": "top", "pulse": "both" },
+    { "from": "maps", "to": "server", "label": "load at start", "fromSide": "right", "toSide": "left" },
+    { "from": "server", "to": "webhook", "label": "POST results", "fromSide": "right", "toSide": "left", "pulse": "forward" },
+    { "from": "orchestrator", "to": "server", "label": "GET /healthz", "fromSide": "top", "toSide": "bottom" }
+  ],
+  "separators": [
+    { "id": "host-side", "from": { "x": 13, "y": 0 }, "to": { "x": 13, "y": 7 }, "style": "dashed", "label": "Host" }
+  ]
+}

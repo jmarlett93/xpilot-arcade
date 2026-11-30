@@ -1,0 +1,176 @@
+{
+  "nodes": [
+    {
+      "id": "checkout",
+      "label": "Local checkout",
+      "description": "git clone, npm ci",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 1,
+        "y": 1
+      }
+    },
+    {
+      "id": "local",
+      "label": "Local Game Server",
+      "description": "npm start, HTTP :8080",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 1,
+        "y": 4
+      }
+    },
+    {
+      "id": "tag",
+      "label": "Version tag",
+      "description": "vX.Y.Z on main",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 11,
+        "y": 1
+      }
+    },
+    {
+      "id": "ci",
+      "label": "Release workflow",
+      "description": "check and build",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 11,
+        "y": 4
+      }
+    },
+    {
+      "id": "release",
+      "label": "GitHub Release",
+      "description": "server tarball, client zip",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 2
+      },
+      "gridPosition": {
+        "x": 11,
+        "y": 7
+      }
+    },
+    {
+      "id": "host",
+      "label": "Host machine",
+      "description": "npx --yes <tarball>",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 7,
+        "y": 11
+      }
+    },
+    {
+      "id": "proxy",
+      "label": "TLS proxy",
+      "description": "Demo Server, HTTPS",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 15,
+        "y": 11
+      }
+    },
+    {
+      "id": "demo",
+      "label": "Game Server",
+      "description": "Demo Server, release only",
+      "type": "process",
+      "size": {
+        "columns": 3,
+        "rows": 1
+      },
+      "gridPosition": {
+        "x": 15,
+        "y": 14
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "checkout",
+      "to": "local",
+      "label": "npm start",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "tag",
+      "to": "ci",
+      "label": "push",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "ci",
+      "to": "release",
+      "label": "publish",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "pulse": "forward"
+    },
+    {
+      "from": "release",
+      "to": "host",
+      "label": "download",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "release",
+      "to": "proxy",
+      "label": "deploy",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "proxy",
+      "to": "demo",
+      "label": "forward",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ],
+  "separators": [
+    {
+      "id": "local-released",
+      "from": {
+        "x": 5,
+        "y": 0
+      },
+      "to": {
+        "x": 5,
+        "y": 16
+      },
+      "style": "dashed",
+      "label": "Local | Released"
+    }
+  ]
+}
