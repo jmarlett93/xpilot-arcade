@@ -1,0 +1,13 @@
+[package]
+name = "xpilot-arcade"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "xpilot-arcade"
+path = "src/main.rs"

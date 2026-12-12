@@ -1,15 +1,31 @@
 # xpilot-arcade
 
-A modern, browser-first arcade take on **XPilot**, the classic 1991 GNU/Linux multiplayer gravity-combat game. It's rebuilt in TypeScript around the original maps, ship shapes, and robots, using [XPilot Infinity](https://github.com/kekyo/xpilot-infinity) as the reference implementation.
+A browser arcade take on **XPilot**, the classic 1991 GNU/Linux multiplayer gravity-combat game. The Game Server is Rust. It runs one Match on a Classic Map. The Browser client paints the latest positions and does not apply Match rules.
 
-> Status: planning. See [product/roadmap.md](product/roadmap.md) and [product/](product/). `xpilot-arcade` is a working name, and the project will be renamed before launch.
+> Status: the Match runs from one command. Join, results delivery, and the Browser client page come later. `xpilot-arcade` is a working name.
 
-## Approach
-- **Ported core.** A TypeScript simulation ported from XPilot NG / XPilot Infinity. The first release aims for classic XPilot flight and combat but doesn't promise exact physics parity; automated parity checks against the upstream server may come later.
-- **Original assets.** Classic `.xp`/`.xp2` maps, `shipshapes.txt`, robot definitions, and sounds load as-is.
-- **Free-for-all first.** The first release is a drop-in Dogfight with Robots that fill the room, in a desktop browser with rebindable keys.
-- **Arcade layer next.** Team modes, spectator mode, gamepad and touch controls, and short rounds are planned after that.
-- **Host-anywhere.** It runs standalone (`npx`) or as a container any host can orchestrate. Hooks for Join Tokens and a Results Webhook let platforms build on top of it without forking.
+## Start
+
+The Host runs one command from the repository root:
+
+```
+cargo run --manifest-path server/Cargo.toml -- --classicMap server/assets/maps/teamcup.xp
+```
+
+The process prints `http://127.0.0.1:<port>/`. That URL is enough on this machine. On a home network, use the same port on the machine's address. Local play does not need a proxy.
+
+The bundled Classic Map is Blood's Music, `server/assets/maps/teamcup.xp`.
+
+`--robotTarget` defaults to 8. A start with no players fills eight Robot ships.
+
+These options are accepted and stored. This command does not check a Join Token or deliver a Results Webhook:
+
+- `--verificationKey` — Join Token for the shared URL
+- `--playerLimit` — player limit
+- `--resultsWebhook` — Results Webhook URL
+- `--resultsInterval` — seconds between result deliveries (default 60)
+
+Files under `client/` are served at the printed URL. A missing `client/` directory answers 404. The Join page is not part of this command.
 
 ## Credits
 XPilot © 1991–2005 Bjørn Stabell, Ken Ronny Schouten, Bert Gijsbers, Dick Balaska, Uoti Urpala, Juha Lindström, Kristian Söderblom, Erik Andersson, and contributors. XPilot Infinity maintained by kekyo.
