@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xpilot-arcade</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #10141a; color: #e8eef7; font: 16px/1.45 sans-serif; }
+    header, main, footer { padding: 12px 16px; }
+    h1 { font-size: 1.25rem; margin: 0 0 8px; }
+    form, footer, .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    label { display: flex; gap: 8px; align-items: center; }
+    input, button { background: #1c2430; color: #e8eef7; border: 1px solid #8ea0b8; border-radius: 4px; padding: 8px 12px; font: inherit; }
+    button:focus-visible, input:focus-visible, canvas:focus-visible, a:focus-visible { outline: 3px solid #f0c14a; outline-offset: 2px; }
+    canvas { display: block; background: #10141a; width: min(100%, 720px); height: auto; margin: 8px 0; }
+    #refusal { color: #ffb4a8; min-height: 1.45em; margin: 8px 0; }
+    table { border-collapse: collapse; margin: 8px 0 16px; }
+    th, td { text-align: left; padding: 4px 12px 4px 0; }
+    a { color: #9fd0ff; }
+    dialog { background: #10141a; color: #e8eef7; border: 1px solid #8ea0b8; }
+    dialog::backdrop { background: rgb(16 20 26 / 0.72); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>xpilot-arcade</h1>
+  </header>
+  <main>
+    <form id="joinForm">
+      <label for="displayName">Display name <input id="displayName" name="displayName" autocomplete="nickname"></label>
+      <button type="submit">Join the match</button>
+      <button type="button" id="settingsOpen">Settings</button>
+    </form>
+    <p id="refusal" role="alert"></p>
+    <canvas id="map" width="720" height="720" tabindex="0" aria-label="Match"></canvas>
+    <p id="essentials" role="status"></p>
+    <table>
+      <caption>Scoreboard</caption>
+      <thead>
+        <tr><th scope="col">Name</th><th scope="col">Kills</th><th scope="col">Deaths</th><th scope="col">Score</th></tr>
+      </thead>
+      <tbody id="board"></tbody>
+    </table>
+    <button type="button" id="leave">Leave the match</button>
+  </main>
+  <footer>
+    <a id="source" href="https://github.com/jmarlett93/xpilot-arcade">Source</a>
+    <a id="license" href="https://github.com/jmarlett93/xpilot-arcade/blob/main/LICENSE">License</a>
+  </footer>
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">Controls</h2>
+    <ul id="reference"></ul>
+    <div id="rebind" class="row"></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <script>
+    const walls = new Set(["x", "w", "q", "a", "s"]);
+    const controlLabels = [
+      ["thrust", "Thrust"],
+      ["turnLeft", "Turn left"],
+      ["turnRight", "Turn right"],
+      ["fire", "Fire"],
+      ["shield", "Shield"],
+    ];
+    const defaultBindings = { thrust: "Shift", turnLeft: "a", turnRight: "s", fire: "Enter", shield: " " };
+    let bindings = { ...defaultBindings };
+    let shipId = null;
+    let flying = false;
+    let pollBusy = false;
+    let captureName = null;
+    const held = new Set();
+    let marks = [];
+
+    function openGame() {
+      const saved = localStorage.getItem("controlBinding");
+      if (saved) {
+        try {
+          bindings = { ...defaultBindings, ...JSON.parse(saved) };
+        } catch {
+          bindings = { ...defaultBindings };
+        }
+      }
+      renderControls();
+      showSourceLink();
+      const token = new URLSearchParams(location.search).get("joinToken");
+      const stored = sessionStorage.getItem("shipId");
+      if (!token) {
+        if (stored) joinTheMatch();
+        return;
+      }
+      fetch("joinToken", { method: "POST", body: token })
+        .then((response) => response.text())
+        .then((text) => {
+          editDisplayName(text.startsWith("displayName ") ? text.slice("displayName ".length) : "");
+          if (stored) return joinTheMatch();
+        });
+    }
+
+    function paintMatch(text) {
+      const picture = { width: 1, height: 1, you: "-", notice: "-", rows: [], ships: [], shots: [], board: [], explosions: [] };
+      for (const line of text.split("\n")) {
+        const kind = line.slice(0, line.indexOf(" "));
+        const rest = line.slice(kind.length + 1);
+        if (kind === "width") picture.width = Number(rest);
+        if (kind === "height") picture.height = Number(rest);
+        if (kind === "you") picture.you = rest;
+        if (kind === "notice") picture.notice = rest;
+        if (kind === "row") picture.rows.push(rest);
+        if (kind === "shot") {
+          const [x, y] = rest.split(" ");
+          picture.shots.push({ x: Number(x), y: Number(y) });
+        }
+        if (kind === "explosion") {
+          const [x, y] = rest.split(" ");
+          picture.explosions.push({ x: Number(x), y: Number(y) });
+        }
+        if (kind === "ship" || kind === "board") {
+          const parts = rest.split(" ");
+          const name = parts.slice(kind === "ship" ? 9 : 4).join(" ");
+          const entry = {
+            id: parts[0],
+            x: Number(parts[1]),
+            y: Number(parts[2]),
+            heading: Number(parts[3]),
+            robot: parts[4] === "1",
+            kills: Number(kind === "ship" ? parts[5] : parts[1]),
+            deaths: Number(kind === "ship" ? parts[6] : parts[2]),
+            fuel: Number(parts[7]),
+            shield: Number(parts[8]),
+            score: Number(kind === "ship" ? parts[5] : parts[3]),
+            name,
+          };
+          picture[kind === "ship" ? "ships" : "board"].push(entry);
+        }
+      }
+      const canvas = document.getElementById("map");
+      const ctx = canvas.getContext("2d");
+      const cell = Math.min(canvas.width / picture.width, canvas.height / picture.height);
+      ctx.fillStyle = "#10141a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      picture.rows.forEach((row, y) => {
+        [...row].forEach((cellChar, x) => {
+          if (walls.has(cellChar)) {
+            ctx.fillStyle = "#8ea0b8";
+            ctx.fillRect(x * cell, y * cell, cell, cell);
+          } else if (cellChar === "#") {
+            ctx.fillStyle = "#c4a35a";
+            ctx.fillRect(x * cell + cell * 0.35, y * cell + cell * 0.35, cell * 0.3, cell * 0.3);
+          }
+        });
+      });
+      const now = Date.now();
+      for (const explosion of picture.explosions) {
+        const existing = marks.find((mark) => Math.hypot(mark.x - explosion.x, mark.y - explosion.y) < 0.2);
+        if (existing) existing.until = now + 600;
+        else marks.push({ x: explosion.x, y: explosion.y, until: now + 600 });
+      }
+      marks = marks.filter((mark) => mark.until > now);
+      ctx.fillStyle = "#ffb4a8";
+      for (const mark of marks) {
+        ctx.beginPath();
+        ctx.arc(mark.x * cell, mark.y * cell, cell * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const shot of picture.shots) {
+        ctx.fillStyle = "#f0c14a";
+        ctx.fillRect(shot.x * cell - 2, shot.y * cell - 2, 4, 4);
+      }
+      for (const ship of picture.ships) {
+        ctx.save();
+        ctx.translate(ship.x * cell, ship.y * cell);
+        ctx.rotate(ship.heading);
+        ctx.fillStyle = ship.id === picture.you ? "#7ecbff" : ship.robot ? "#e07a5f" : "#9ad29a";
+        ctx.beginPath();
+        ctx.moveTo(cell * 0.45, 0);
+        ctx.lineTo(-cell * 0.28, cell * 0.22);
+        ctx.lineTo(-cell * 0.28, -cell * 0.22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      const you = picture.ships.find((ship) => ship.id === picture.you);
+      const essentials = document.getElementById("essentials");
+      essentials.textContent = you
+        ? `Score ${you.score} Fuel ${you.fuel} Shield ${you.shield}${picture.notice === "death and respawn" ? " death and respawn" : ""}`
+        : "";
+      const board = document.getElementById("board");
+      board.replaceChildren();
+      for (const row of picture.board) {
+        const tr = document.createElement("tr");
+        for (const value of [row.name, row.kills, row.deaths, row.score]) {
+          const td = document.createElement("td");
+          td.textContent = String(value);
+          tr.append(td);
+        }
+        board.append(tr);
+      }
+    }
+
+    function editDisplayName(name) {
+      document.getElementById("displayName").value = name;
+    }
+
+    function rebindControl(name, key) {
+      bindings[name] = key;
+      localStorage.setItem("controlBinding", JSON.stringify(bindings));
+      renderControls();
+    }
+
+    function joinTheMatch() {
+      const name = document.getElementById("displayName").value;
+      const token = new URLSearchParams(location.search).get("joinToken");
+      const lines = [`displayName ${name}`];
+      if (token) lines.push(`joinToken ${token}`);
+      const saved = sessionStorage.getItem("shipId");
+      if (saved) lines.push(`ship ${saved}`);
+      return fetch("joinTheMatch", { method: "POST", body: `${lines.join("\n")}\n` })
+        .then((response) => response.text())
+        .then((text) => {
+          const refusal = document.getElementById("refusal");
+          const answer = text.trim();
+          if (answer === "not admitted" || answer === "server full") {
+            refusal.textContent = answer;
+            flying = false;
+            return answer;
+          }
+          if (answer.startsWith("ship ")) {
+            shipId = answer.slice(5).trim();
+            sessionStorage.setItem("shipId", shipId);
+            refusal.textContent = "";
+            flying = true;
+            document.getElementById("map").focus();
+          }
+          return answer;
+        });
+    }
+
+    function leaveTheMatch() {
+      const id = shipId;
+      flying = false;
+      shipId = null;
+      sessionStorage.removeItem("shipId");
+      held.clear();
+      if (!id) return Promise.resolve("left");
+      return fetch("leaveTheMatch", { method: "POST", body: `ship ${id}\n` }).then(() => "left");
+    }
+
+    function showSourceLink() {
+      const source = document.getElementById("source");
+      source.href = "https://github.com/jmarlett93/xpilot-arcade";
+      document.getElementById("license").href = "https://github.com/jmarlett93/xpilot-arcade/blob/main/LICENSE";
+      return source.href;
+    }
+
+    function renderControls() {
+      const list = document.getElementById("reference");
+      const rebind = document.getElementById("rebind");
+      list.replaceChildren();
+      rebind.replaceChildren();
+      for (const [name, label] of controlLabels) {
+        const item = document.createElement("li");
+        const key = bindings[name] === " " ? "Space" : bindings[name];
+        item.textContent = `${label} ${key}`;
+        list.append(item);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = captureName === name ? `Press a key for ${label}` : `Rebind ${label}`;
+        button.addEventListener("click", () => {
+          captureName = name;
+          renderControls();
+        });
+        rebind.append(button);
+      }
+    }
+
+    function flightState() {
+      const left = held.has(bindings.turnLeft);
+      const right = held.has(bindings.turnRight);
+      return {
+        thrust: held.has(bindings.thrust) ? 1 : 0,
+        turn: left === right ? 0 : left ? -1 : 1,
+        fire: held.has(bindings.fire) ? 1 : 0,
+      };
+    }
+
+    function poll() {
+      if (!flying || pollBusy || !shipId) return;
+      pollBusy = true;
+      const state = flightState();
+      fetch("match", { method: "POST", body: `ship ${shipId}\nthrust ${state.thrust}\nturn ${state.turn}\nfire ${state.fire}\n` })
+        .then((response) => response.text())
+        .then((text) => paintMatch(text))
+        .finally(() => {
+          pollBusy = false;
+        });
+    }
+
+    document.getElementById("joinForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      joinTheMatch();
+    });
+    document.getElementById("leave").addEventListener("click", () => leaveTheMatch());
+    document.getElementById("settingsOpen").addEventListener("click", () => document.getElementById("settings").showModal());
+    addEventListener("keydown", (event) => {
+      if (captureName) {
+        event.preventDefault();
+        const name = captureName;
+        captureName = null;
+        rebindControl(name, event.key);
+        return;
+      }
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) return;
+      if (document.getElementById("settings").open) return;
+      if (!Object.values(bindings).includes(event.key)) return;
+      event.preventDefault();
+      held.add(event.key);
+    });
+    addEventListener("keyup", (event) => held.delete(event.key));
+    setInterval(poll, 70);
+    openGame();
+  </script>
+</body>
+</html>
