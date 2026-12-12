@@ -2,8 +2,9 @@
 
 use std::fs;
 use std::io::{Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -60,6 +61,13 @@ pub struct Match {
     pub(crate) running: bool,
     next_id: u64,
     shots: Vec<Shot>,
+    players: Vec<Player>,
+    verification_key: Option<String>,
+    player_limit: Option<u32>,
+    results_webhook: Option<String>,
+    results_interval: u64,
+    last_results_at: Option<u64>,
+    pub(crate) delivery_log: Vec<String>,
 }
 
 struct Shot {
@@ -73,17 +81,44 @@ struct Shot {
 pub struct GameServer {
     pub(crate) robot_target: u32,
     classic_map: String,
-    // ponytail: flags are accepted so the command spelling matches the glossary.
-    // Admit a Player and send results applies the Verification key, Player limit, and Results Webhook.
-    #[allow(dead_code)]
     pub(crate) player_limit: Option<u32>,
-    #[allow(dead_code)]
     pub(crate) verification_key: Option<String>,
-    #[allow(dead_code)]
     pub(crate) results_webhook: Option<String>,
-    #[allow(dead_code)]
     pub(crate) results_interval: u32,
 }
+
+pub struct Player {
+    pub(crate) display_name: String,
+    pub(crate) ship_id: u64,
+    pub(crate) identifier: Option<String>,
+    departed: bool,
+    grace_until: Option<u64>,
+    kills: u32,
+    deaths: u32,
+}
+
+pub struct JoinToken {
+    pub(crate) room: String,
+    pub(crate) player_identifier: String,
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) display_name: String,
+    pub(crate) expiry: u64,
+}
+
+pub struct VerificationKey(pub(crate) String);
+pub struct ResultsWebhook(pub(crate) String);
+pub struct Scoreboard {
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) rows: Vec<(u64, u32, u32, u32)>,
+}
+pub struct PlayerIdentifier(pub(crate) String);
+pub struct PlayerLimit(pub(crate) u32);
+pub struct HealthCheck {
+    pub(crate) report: &'static str,
+}
+
+const THIS_ROOM: &str = "this";
+static ORDERLY_STOP: AtomicBool = AtomicBool::new(false);
 
 #[allow(non_snake_case)]
 pub fn loadClassicMap(path: &Path) -> Result<ClassicMap, String> {
@@ -325,6 +360,13 @@ pub(crate) fn open_match(map: ClassicMap, robot_target: u32) -> Match {
         running: true,
         next_id: 1,
         shots: Vec::new(),
+        players: Vec::new(),
+        verification_key: None,
+        player_limit: None,
+        results_webhook: None,
+        results_interval: 60,
+        last_results_at: None,
+        delivery_log: Vec::new(),
     };
     fillWithRobots(&mut game);
     game
@@ -340,9 +382,42 @@ pub fn startGameServer() -> Result<(), String> {
     let _ = std::io::stdout().flush();
     thread::spawn(move || serve_client(listener));
     let mut game = open_match(map, options.robot_target);
+    if let Some(key) = options.verification_key {
+        configureVerificationKey(&mut game, VerificationKey(key));
+    }
+    if let Some(limit) = options.player_limit {
+        setPlayerLimit(&mut game, PlayerLimit(limit));
+    }
+    game.results_webhook = options.results_webhook;
+    game.results_interval = u64::from(options.results_interval);
+    arm_orderly_stop();
+    let started = std::time::Instant::now();
     loop {
+        if ORDERLY_STOP.load(Ordering::SeqCst) {
+            orderly_stop(&mut game);
+            break;
+        }
         runMatch(&mut game, 1.0 / 14.0);
+        let now = started.elapsed().as_secs();
+        expire_grace(&mut game, now);
+        deliver_if_due(&mut game, now);
         thread::sleep(Duration::from_millis(71));
+    }
+    Ok(())
+}
+
+extern "C" {
+    fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
+}
+
+extern "C" fn handle_stop(_: i32) {
+    ORDERLY_STOP.store(true, Ordering::SeqCst);
+}
+
+fn arm_orderly_stop() {
+    unsafe {
+        signal(15, handle_stop);
+        signal(2, handle_stop);
     }
 }
 
@@ -638,6 +713,295 @@ fn segment_hits(x0: f64, y0: f64, x1: f64, y1: f64, px: f64, py: f64, radius: f6
     (closest_x - px).hypot(closest_y - py) <= radius
 }
 
+#[allow(non_snake_case)]
+pub fn admitPlayer(game: &mut Match, display_name: &str, token: Option<&str>, now: u64) -> Result<u64, &'static str> {
+    let identifier = match game.verification_key.clone() {
+        Some(key) => {
+            let text = token.ok_or("not admitted")?;
+            let parsed = readJoinToken(text, &VerificationKey(key)).ok_or("not admitted")?;
+            if refuseOtherRoom(game, &parsed) || parsed.expiry <= now {
+                return Err("not admitted");
+            }
+            Some(parsed.player_identifier)
+        }
+        None => match token {
+            None => None,
+            Some(text) => match token_fields(text) {
+                None => return Err("not admitted"),
+                Some((room, _, _, _)) if room != THIS_ROOM => return Err("not admitted"),
+                Some((_, identifier, _, _)) => Some(identifier),
+            },
+        },
+    };
+    if let Some(limit) = game.player_limit {
+        let players = game.ships.iter().filter(|ship| !ship.robot).count() as u32;
+        if players >= limit {
+            return Err("server full");
+        }
+    }
+    let id = spawn(game, false);
+    game.players.push(Player {
+        display_name: display_name.to_string(),
+        ship_id: id,
+        identifier,
+        departed: false,
+        grace_until: None,
+        kills: 0,
+        deaths: 0,
+    });
+    fillWithRobots(game);
+    Ok(id)
+}
+
+#[allow(non_snake_case)]
+pub fn readJoinToken(text: &str, key: &VerificationKey) -> Option<JoinToken> {
+    let (room, player_identifier, display_name, expiry) = token_fields(text)?;
+    let checksum = text.split('\u{1f}').nth(4)?.parse::<u64>().ok()?;
+    // ponytail: FNV-1a of the key and the four fields, not a cryptographic MAC.
+    // Use a real MAC if a host must resist forgery.
+    if checksum != token_checksum(&key.0, &room, &player_identifier, &display_name, expiry) {
+        return None;
+    }
+    Some(JoinToken {
+        room,
+        player_identifier,
+        display_name,
+        expiry,
+    })
+}
+
+#[allow(non_snake_case)]
+pub fn configureVerificationKey(game: &mut Match, key: VerificationKey) {
+    game.verification_key = Some(key.0);
+}
+
+#[allow(non_snake_case)]
+pub fn sendMatchResults(game: &mut Match, webhook: &ResultsWebhook) -> bool {
+    let body = results_body(game);
+    let url = &webhook.0;
+    // ponytail: retries are immediate. Add spacing if a host needs backoff.
+    let mut failure = String::new();
+    for attempt in 0..4 {
+        match post_results(url, &body) {
+            Ok(()) => {
+                let ids: Vec<String> = game.players.iter().filter_map(|player| player.identifier.clone()).collect();
+                for id in ids {
+                    dropPlayerIdentifier(game, &PlayerIdentifier(id));
+                }
+                return true;
+            }
+            Err(error) => {
+                failure = error;
+                if attempt < 3 {
+                    let line = format!("retry {url}");
+                    eprintln!("{line}");
+                    game.delivery_log.push(line);
+                }
+            }
+        }
+    }
+    let line = format!("results delivery failed {url}: {failure}");
+    eprintln!("{line}");
+    game.delivery_log.push(line);
+    false
+}
+
+#[allow(non_snake_case)]
+pub fn publishScoreboard(game: &Match) -> Scoreboard {
+    Scoreboard {
+        rows: game
+            .ships
+            .iter()
+            .map(|ship| (ship.id, ship.kills, ship.deaths, ship.kills))
+            .collect(),
+    }
+}
+
+#[allow(non_snake_case)]
+pub fn dropPlayerIdentifier(game: &mut Match, identifier: &PlayerIdentifier) {
+    for player in &mut game.players {
+        if player.identifier.as_deref() == Some(identifier.0.as_str()) {
+            player.identifier = None;
+        }
+    }
+}
+
+#[allow(non_snake_case)]
+pub fn setPlayerLimit(game: &mut Match, limit: PlayerLimit) {
+    game.player_limit = Some(limit.0);
+}
+
+#[allow(non_snake_case)]
+pub fn reportHealth(running: bool) -> HealthCheck {
+    HealthCheck {
+        report: if running { "up" } else { "not up" },
+    }
+}
+
+#[allow(non_snake_case)]
+pub fn resumeDuringReconnectGrace(game: &mut Match, ship_id: u64, now: u64) -> Option<u64> {
+    // ponytail: resume key is the Ship id. Use the page's recognition when it defines one.
+    expire_grace(game, now);
+    let player = game.players.iter_mut().find(|player| player.ship_id == ship_id && !player.departed)?;
+    player.grace_until?;
+    player.grace_until = None;
+    Some(ship_id)
+}
+
+#[allow(non_snake_case)]
+pub fn refuseOtherRoom(game: &Match, token: &JoinToken) -> bool {
+    let _ = game;
+    token.room != THIS_ROOM
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn drop_connection(game: &mut Match, ship_id: u64, now: u64) {
+    if let Some(player) = game.players.iter_mut().find(|player| player.ship_id == ship_id && !player.departed) {
+        player.grace_until = Some(now.saturating_add(15));
+    }
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn leave_the_match(game: &mut Match, ship_id: u64) {
+    if let Some(player) = game.players.iter_mut().find(|player| player.ship_id == ship_id) {
+        player.grace_until = None;
+    }
+    remove_player(game, ship_id);
+}
+
+pub(crate) fn deliver_if_due(game: &mut Match, now: u64) {
+    let Some(url) = game.results_webhook.clone() else {
+        return;
+    };
+    let due = match game.last_results_at {
+        None => now >= game.results_interval,
+        Some(at) => now.saturating_sub(at) >= game.results_interval,
+    };
+    if !due {
+        return;
+    }
+    let _ = sendMatchResults(game, &ResultsWebhook(url));
+    game.last_results_at = Some(now);
+}
+
+pub(crate) fn orderly_stop(game: &mut Match) {
+    if let Some(url) = game.results_webhook.clone() {
+        let _ = sendMatchResults(game, &ResultsWebhook(url));
+    }
+    game.running = false;
+}
+
+#[cfg(test)]
+pub(crate) fn stamp_token(key: &str, room: &str, identifier: &str, name: &str, expiry: u64) -> String {
+    let checksum = token_checksum(key, room, identifier, name, expiry);
+    format!("{room}\u{1f}{identifier}\u{1f}{name}\u{1f}{expiry}\u{1f}{checksum}")
+}
+
+fn token_fields(text: &str) -> Option<(String, String, String, u64)> {
+    let mut parts = text.split('\u{1f}');
+    let room = parts.next()?.to_string();
+    let identifier = parts.next()?.to_string();
+    let name = parts.next()?.to_string();
+    let expiry = parts.next()?.parse().ok()?;
+    if room.is_empty() || identifier.is_empty() || name.is_empty() {
+        return None;
+    }
+    Some((room, identifier, name, expiry))
+}
+
+fn token_checksum(key: &str, room: &str, identifier: &str, name: &str, expiry: u64) -> u64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    let fields = [key, room, identifier, name, &expiry.to_string()];
+    for (index, field) in fields.iter().enumerate() {
+        if index > 0 {
+            hash = fnv_byte(hash, 0);
+        }
+        for byte in field.bytes() {
+            hash = fnv_byte(hash, byte);
+        }
+    }
+    hash
+}
+
+fn fnv_byte(mut hash: u64, byte: u8) -> u64 {
+    hash ^= u64::from(byte);
+    hash.wrapping_mul(0x100000001b3)
+}
+
+fn results_body(game: &Match) -> String {
+    let mut body = String::new();
+    for player in &game.players {
+        let (kills, deaths) = if player.departed {
+            (player.kills, player.deaths)
+        } else {
+            game.ships
+                .iter()
+                .find(|ship| ship.id == player.ship_id)
+                .map(|ship| (ship.kills, ship.deaths))
+                .unwrap_or((player.kills, player.deaths))
+        };
+        let identifier = player.identifier.as_deref().unwrap_or("");
+        body.push_str(&format!("{}\t{kills}\t{deaths}\t{kills}\t{identifier}\n", player.display_name));
+    }
+    body
+}
+
+fn post_results(url: &str, body: &str) -> Result<(), String> {
+    let rest = url.strip_prefix("http://").ok_or_else(|| format!("unsupported url {url}"))?;
+    let (hostport, path) = match rest.split_once('/') {
+        Some((host, path)) => (host, format!("/{path}")),
+        None => (rest, "/".to_string()),
+    };
+    let address = if hostport.contains(':') { hostport.to_string() } else { format!("{hostport}:80") };
+    let socket = address.parse::<std::net::SocketAddr>().map_err(|_| format!("bad url {url}"))?;
+    let mut stream = TcpStream::connect_timeout(&socket, Duration::from_millis(200)).map_err(|error| error.to_string())?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(200)));
+    let request = format!(
+        "POST {path} HTTP/1.1\r\nHost: {hostport}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).map_err(|error| error.to_string())?;
+    let mut response = String::new();
+    let _ = stream.read_to_string(&mut response);
+    let status = response.lines().next().unwrap_or("");
+    let code = status.split_whitespace().nth(1).unwrap_or("");
+    if code.starts_with('2') {
+        Ok(())
+    } else {
+        Err(if status.is_empty() { "no response".to_string() } else { status.to_string() })
+    }
+}
+
+fn expire_grace(game: &mut Match, now: u64) {
+    let expired: Vec<u64> = game
+        .players
+        .iter()
+        .filter(|player| !player.departed && player.grace_until.is_some_and(|until| now >= until))
+        .map(|player| player.ship_id)
+        .collect();
+    for ship_id in expired {
+        remove_player(game, ship_id);
+    }
+}
+
+fn remove_player(game: &mut Match, ship_id: u64) {
+    let stats = game.ships.iter().find(|ship| ship.id == ship_id).map(|ship| (ship.kills, ship.deaths));
+    if let Some(player) = game.players.iter_mut().find(|player| player.ship_id == ship_id && !player.departed) {
+        if let Some((kills, deaths)) = stats {
+            player.kills = kills;
+            player.deaths = deaths;
+        }
+        player.departed = true;
+        player.grace_until = None;
+    }
+    let before = game.ships.len();
+    game.ships.retain(|ship| ship.id != ship_id);
+    if game.ships.len() != before {
+        fillWithRobots(game);
+    }
+}
+
 fn serve_client(listener: TcpListener) {
     let root = PathBuf::from("client");
     for stream in listener.incoming().flatten() {
@@ -657,6 +1021,14 @@ fn write_response(mut stream: std::net::TcpStream, root: &Path) -> std::io::Resu
         .unwrap_or("/");
     let relative = path.trim_start_matches('/');
     let relative = if relative.is_empty() { "index.html" } else { relative };
+    if relative == "healthCheck" {
+        let body = reportHealth(true).report;
+        let header = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        return stream.write_all(header.as_bytes());
+    }
     if relative.contains("..") {
         return stream.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
     }
@@ -978,5 +1350,246 @@ mod tests {
         assert_eq!(options.player_limit, Some(8));
         assert!(options.verification_key.is_some());
         assert!(options.results_webhook.is_some());
+    }
+
+    fn arena() -> Match {
+        let map = tiny(0.0, &["..........", "..........", "..........", "..........", "..........", "..........", "..........", ".........."]);
+        open_match(map, 0)
+    }
+
+    fn player_named<'a>(game: &'a Match, name: &str) -> &'a Player {
+        game.players.iter().find(|player| player.display_name == name).unwrap()
+    }
+
+    #[test]
+    fn open_join_uses_the_typed_name_and_stores_a_token_identifier() {
+        let mut game = arena();
+        let id = admitPlayer(&mut game, "Ada", None, 0).unwrap();
+        assert!(!ship(&game, id).robot);
+        assert!(player_named(&game, "Ada").identifier.is_none());
+        let token = stamp_token("unused", "this", "player-1", "TokenName", 50);
+        let id = admitPlayer(&mut game, "Typed", Some(&token), 0).unwrap();
+        assert_eq!(player_named(&game, "Typed").identifier.as_deref(), Some("player-1"));
+        assert_eq!(ship(&game, id).kills, 0);
+        assert_eq!(admitPlayer(&mut game, "Kept", Some("not-a-token"), 0).unwrap_err(), "not admitted");
+        let other = stamp_token("unused", "elsewhere", "p", "Tok", 50);
+        assert_eq!(admitPlayer(&mut game, "Other", Some(&other), 0).unwrap_err(), "not admitted");
+        assert_eq!(game.players.len(), 2);
+    }
+
+    #[test]
+    fn verification_key_refuses_bad_tokens_before_the_player_limit() {
+        let mut game = arena();
+        configureVerificationKey(&mut game, VerificationKey("secret".to_string()));
+        setPlayerLimit(&mut game, PlayerLimit(1));
+        assert_eq!(admitPlayer(&mut game, "Ada", None, 10).unwrap_err(), "not admitted");
+        let expired = stamp_token("secret", "this", "p", "Ada", 10);
+        assert_eq!(admitPlayer(&mut game, "Ada", Some(&expired), 10).unwrap_err(), "not admitted");
+        let wrong = stamp_token("other", "this", "p", "Ada", 50);
+        assert_eq!(admitPlayer(&mut game, "Ada", Some(&wrong), 10).unwrap_err(), "not admitted");
+        let other = stamp_token("secret", "elsewhere", "p", "Ada", 50);
+        let parsed = readJoinToken(&other, &VerificationKey("secret".to_string())).unwrap();
+        assert!(refuseOtherRoom(&game, &parsed));
+        assert_eq!(admitPlayer(&mut game, "Ada", Some(&other), 10).unwrap_err(), "not admitted");
+        assert!(readJoinToken("this\u{1f}p\u{1f}\u{1f}50", &VerificationKey("secret".to_string())).is_none());
+        assert_eq!(admitPlayer(&mut game, "Ada", Some("this\u{1f}p\u{1f}\u{1f}50"), 10).unwrap_err(), "not admitted");
+        assert!(game.players.is_empty());
+        let good = stamp_token("secret", "this", "p-1", "TokenName", 50);
+        assert_eq!(readJoinToken(&good, &VerificationKey("secret".to_string())).unwrap().display_name, "TokenName");
+        admitPlayer(&mut game, "Ada", Some(&good), 10).unwrap();
+        assert_eq!(admitPlayer(&mut game, "Bea", Some(&wrong), 10).unwrap_err(), "not admitted");
+        let second = stamp_token("secret", "this", "p-2", "Bea", 50);
+        assert_eq!(admitPlayer(&mut game, "Bea", Some(&second), 10).unwrap_err(), "server full");
+        assert_eq!(game.players.len(), 1);
+        assert_eq!(player_named(&game, "Ada").display_name, "Ada");
+    }
+
+    #[test]
+    fn two_players_at_robot_target_five_leave_three_robots() {
+        let map = tiny(0.0, &["..........", "..........", "..........", "..........", "..........", "..........", "..........", ".........."]);
+        let mut game = open_match(map, 5);
+        admitPlayer(&mut game, "Ada", None, 0).unwrap();
+        admitPlayer(&mut game, "Bea", None, 0).unwrap();
+        assert_eq!(game.ships.iter().filter(|ship| !ship.robot).count(), 2);
+        assert_eq!(game.ships.iter().filter(|ship| ship.robot).count(), 3);
+        assert_eq!(game.ships.len(), 5);
+    }
+
+    #[test]
+    fn scoreboard_updates_for_a_player_kill_and_a_robot_kill() {
+        let mut game = arena();
+        let player = admitPlayer(&mut game, "Ada", None, 0).unwrap();
+        setRobotTarget(&mut game, 2);
+        let robot = game.ships.iter().find(|ship| ship.robot).unwrap().id;
+        {
+            let body = game.ships.iter_mut().find(|ship| ship.id == player).unwrap();
+            body.x = 2.0;
+            body.y = 2.0;
+            body.heading = 0.0;
+            let body = game.ships.iter_mut().find(|ship| ship.id == robot).unwrap();
+            body.x = 4.2;
+            body.y = 2.0;
+            body.shield = 20.0;
+            body.scripted = true;
+        }
+        fireShot(&mut game, player);
+        runMatch(&mut game, 0.15);
+        let board = publishScoreboard(&game);
+        let player_row = board.rows.iter().find(|row| row.0 == player).unwrap();
+        let robot_row = board.rows.iter().find(|row| row.0 == robot).unwrap();
+        assert_eq!(player_row.1, 1);
+        assert_eq!(player_row.3, 1);
+        assert_eq!(robot_row.2, 1);
+        {
+            let body = game.ships.iter_mut().find(|ship| ship.id == robot).unwrap();
+            body.x = 2.0;
+            body.y = 4.0;
+            body.heading = 0.0;
+            body.shield = START_SHIELD;
+            let body = game.ships.iter_mut().find(|ship| ship.id == player).unwrap();
+            body.x = 4.2;
+            body.y = 4.0;
+            body.shield = 20.0;
+        }
+        fireShot(&mut game, robot);
+        runMatch(&mut game, 0.15);
+        let board = publishScoreboard(&game);
+        let robot_row = board.rows.iter().find(|row| row.0 == robot).unwrap();
+        assert_eq!(robot_row.1, 1);
+        assert_eq!(robot_row.3, robot_row.1);
+        assert!(board.rows.iter().any(|row| row.0 == player && row.2 >= 1));
+    }
+
+    #[test]
+    fn grace_keeps_the_ship_and_leave_does_not() {
+        let mut game = arena();
+        setRobotTarget(&mut game, 5);
+        let id = admitPlayer(&mut game, "Ada", None, 0).unwrap();
+        recordKill(game.ships.iter_mut().find(|ship| ship.id == id).unwrap());
+        drop_connection(&mut game, id, 0);
+        assert!(game.ships.iter().any(|ship| ship.id == id));
+        assert_eq!(game.ships.len(), 5);
+        assert_eq!(resumeDuringReconnectGrace(&mut game, id, 14), Some(id));
+        assert_eq!(ship(&game, id).kills, 1);
+        drop_connection(&mut game, id, 14);
+        assert!(resumeDuringReconnectGrace(&mut game, id, 29).is_none());
+        assert!(game.ships.iter().all(|ship| ship.id != id));
+        let fresh = admitPlayer(&mut game, "Ada", None, 30).unwrap();
+        assert_eq!(ship(&game, fresh).kills, 0);
+        assert_eq!(ship(&game, fresh).deaths, 0);
+        leave_the_match(&mut game, fresh);
+        assert!(game.ships.iter().all(|ship| ship.id != fresh));
+        assert!(resumeDuringReconnectGrace(&mut game, fresh, 32).is_none());
+        assert_eq!(game.ships.iter().filter(|ship| ship.robot).count(), 5);
+    }
+
+    fn accept_results() -> (String, std::thread::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut request = String::new();
+            let mut buffer = [0u8; 1024];
+            let started = std::time::Instant::now();
+            while started.elapsed() < Duration::from_secs(2) {
+                match stream.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => request.push_str(&String::from_utf8_lossy(&buffer[..read])),
+                    Err(_) => break,
+                }
+                if let Some((header, body)) = request.split_once("\r\n\r\n") {
+                    let length = header
+                        .lines()
+                        .find_map(|line| line.strip_prefix("Content-Length: "))
+                        .and_then(|value| value.trim().parse::<usize>().ok());
+                    if length.is_some_and(|length| body.len() >= length) {
+                        break;
+                    }
+                }
+            }
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            request
+        });
+        (format!("http://127.0.0.1:{port}/results"), handle)
+    }
+
+    #[test]
+    fn results_at_sixty_seconds_and_shutdown_omit_robots_and_drop_the_identifier() {
+        let mut game = arena();
+        configureVerificationKey(&mut game, VerificationKey("secret".to_string()));
+        let token = stamp_token("secret", "this", "player-9", "TokenName", 100);
+        let id = admitPlayer(&mut game, "Typed", Some(&token), 0).unwrap();
+        setRobotTarget(&mut game, 2);
+        recordKill(game.ships.iter_mut().find(|ship| ship.id == id).unwrap());
+        game.results_interval = 60;
+        game.results_webhook = Some("http://127.0.0.1:9/results".to_string());
+        deliver_if_due(&mut game, 59);
+        assert!(game.delivery_log.is_empty());
+        let (url, handle) = accept_results();
+        game.results_webhook = Some(url);
+        deliver_if_due(&mut game, 60);
+        let request = handle.join().unwrap();
+        let body = request.split("\r\n\r\n").nth(1).unwrap_or("");
+        assert_eq!(body, "Typed\t1\t0\t1\tplayer-9\n");
+        assert!(player_named(&game, "Typed").identifier.is_none());
+        leave_the_match(&mut game, id);
+        let (url, handle) = accept_results();
+        game.results_webhook = Some(url);
+        orderly_stop(&mut game);
+        let request = handle.join().unwrap();
+        assert!(request.contains("Typed\t1\t0\t1\t\n"), "{request}");
+        assert!(!request.contains("player-9"));
+        assert!(!game.running);
+        let fresh = arena();
+        assert!(fresh.players.is_empty());
+        let _ = fresh;
+    }
+
+    fn refuse_results() -> (String, std::thread::JoinHandle<usize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = std::thread::spawn(move || {
+            let mut seen = 0usize;
+            for _ in 0..4 {
+                let Ok((mut stream, _)) = listener.accept() else { break };
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+                let mut buffer = [0u8; 1024];
+                let _ = stream.read(&mut buffer);
+                let _ = stream.write_all(b"HTTP/1.1 500 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                seen += 1;
+            }
+            seen
+        });
+        (format!("http://127.0.0.1:{port}/results"), handle)
+    }
+
+    #[test]
+    fn failed_delivery_logs_three_retries_then_one_error_and_the_next_includes_leavers() {
+        let mut game = arena();
+        let id = admitPlayer(&mut game, "Ada", None, 0).unwrap();
+        let (url, refused) = refuse_results();
+        game.results_webhook = Some(url.clone());
+        game.results_interval = 60;
+        deliver_if_due(&mut game, 60);
+        assert_eq!(refused.join().unwrap(), 4);
+        assert_eq!(game.delivery_log.iter().filter(|line| line.starts_with("retry ")).count(), 3);
+        let errors: Vec<_> = game.delivery_log.iter().filter(|line| line.contains("results delivery failed")).collect();
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains(&url), "{}", errors[0]);
+        assert!(errors[0].contains("500"), "{}", errors[0]);
+        assert!(game.running);
+        leave_the_match(&mut game, id);
+        let (live, handle) = accept_results();
+        game.results_webhook = Some(live);
+        deliver_if_due(&mut game, 120);
+        let request = handle.join().unwrap();
+        assert!(request.contains("Ada\t0\t0\t0\t\n"), "{request}");
+    }
+
+    #[test]
+    fn health_report_is_up_only_while_running() {
+        assert_eq!(reportHealth(true).report, "up");
+        assert_eq!(reportHealth(false).report, "not up");
     }
 }
